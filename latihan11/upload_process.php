@@ -1,34 +1,44 @@
 <?php
 include 'db.php';
 
-$title =$_POST['title'];
-$description =$_POST['description'];
+$title       = $_POST['title'] ?? '';
+$description = $_POST['description'] ?? '';
 
-$targetDir = "uploads/";
-if (!is_dir($targetDir)) {
-    mkdir($targetDir, 0777, true);
-}
-
-$fileName = basename($_FILES["file"]["name"]);
-$targetFilePath = $targetDir . time() . "_" . $fileName;
-$fileType = strtolower(pathinfo($targetFilePath, PATHINFO_EXTENSION));
-
-$isSuccess = false;
-$statusTitle = "";
+$isSuccess     = false;
+$statusTitle   = "";
 $statusMessage = "";
 
-if (move_uploaded_file($_FILES["file"]["tmp_name"], $targetFilePath)) {$sql = "INSERT INTO multimedia (title, description, file_path, file_type)
-            VALUES ('$title', '$description', '$targetFilePath', '$fileType')";
-    if ($conn->query($sql) === TRUE) {$isSuccess = true;
-        $statusTitle = "File berhasil diupload.";
-        $statusMessage = "Berkas \"" . htmlspecialchars($title) . "\" telah disimpan ke server dan dicatat di database.";
+if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
+    $fileName = basename($_FILES["file"]["name"]);
+    $fileType = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+    $mimeType = $_FILES["file"]["type"] ?? 'application/octet-stream';
+
+    $uploadResult = uploadToSupabase($_FILES["file"]["tmp_name"], $fileName, $mimeType);
+
+    if ($uploadResult['success']) {
+        $publicUrl = $uploadResult['url'];
+        try {
+            $stmt = $pdo->prepare("INSERT INTO multimedia (title, description, file_path, file_type) VALUES (:title, :description, :file_path, :file_type)");
+            $stmt->execute([
+                ':title'       => $title,
+                ':description' => $description,
+                ':file_path'   => $publicUrl,
+                ':file_type'   => $fileType,
+            ]);
+            $isSuccess     = true;
+            $statusTitle   = "File berhasil diupload.";
+            $statusMessage = "Berkas \"" . htmlspecialchars($title) . "\" telah disimpan ke Supabase Storage dan dicatat di database.";
+        } catch (PDOException $e) {
+            $statusTitle   = "Database Error";
+            $statusMessage = "Error: " . htmlspecialchars($e->getMessage());
+        }
     } else {
-        $statusTitle = "Database Error";
-        $statusMessage = "Error: " . $conn->error;
+        $statusTitle   = "Gagal mengupload ke Storage.";
+        $statusMessage = htmlspecialchars($uploadResult['error']);
     }
 } else {
-    $statusTitle = "Gagal mengupload file.";
-    $statusMessage = "Terjadi kendala saat memindahkan file ke direktori tujuan.";
+    $statusTitle   = "Gagal mengupload file.";
+    $statusMessage = "Berkas tidak ditemukan atau ukuran file melebihi batas server.";
 }
 ?>
 

@@ -1,8 +1,13 @@
 <?php
 include 'db.php';
-$id = $_GET['id'];
-$result = $conn->query("SELECT * FROM multimedia WHERE id=$id");
-$data = $result->fetch_assoc();
+$id   = (int)($_GET['id'] ?? 0);
+$stmt = $pdo->prepare("SELECT * FROM multimedia WHERE id = :id");
+$stmt->execute([':id' => $id]);
+$data = $stmt->fetch();
+
+if (!$data) {
+    die("Data tidak ditemukan.");
+}
 ?>
 
 <!DOCTYPE html>
@@ -40,7 +45,7 @@ $data = $result->fetch_assoc();
             <a href="list.php" class="font-mono-display text-[12px] font-semibold uppercase text-[#A7FFD0] hover:text-[#C9F46B] transition">
                 &larr; Kembali ke Daftar
             </a>
-            <span class="font-mono-display text-[12px] text-[#A1A1AA]">RECORD #<?php echo $data['id']; ?></span>
+            <span class="font-mono-display text-[12px] text-[#A1A1AA]">RECORD #<?php echo (int)$data['id']; ?></span>
         </div>
 
         <div class="bg-[#F6F0DD] text-[#03110E] rounded-[16px] p-[24px] sm:p-8 border border-[#C9F46B]/30 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
@@ -55,13 +60,13 @@ $data = $result->fetch_assoc();
             </p>
 
             <form action="edit_process.php" method="post" enctype="multipart/form-data" class="space-y-5">
-                <input type="hidden" name="id" value="<?php echo $data['id']; ?>">
+                <input type="hidden" name="id" value="<?php echo (int)$data['id']; ?>">
 
                 <div>
                     <label class="block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase text-[#03110E] mb-2">
                         Judul
                     </label>
-                    <input type="text" name="title" value="<?php echo $data['title']; ?>" required
+                    <input type="text" name="title" value="<?php echo htmlspecialchars($data['title'], ENT_QUOTES, 'UTF-8'); ?>" required
                         class="w-full px-4 py-2.5 bg-white/80 text-[#03110E] border border-[#03110E]/25 rounded-[8px] font-serif-body text-lg focus:outline-none focus:border-[#03110E] focus:ring-2 focus:ring-[#C9F46B]">
                 </div>
 
@@ -70,15 +75,15 @@ $data = $result->fetch_assoc();
                         Deskripsi
                     </label>
                     <textarea name="description" rows="3"
-                        class="w-full px-4 py-2.5 bg-white/80 text-[#03110E] border border-[#03110E]/25 rounded-[8px] font-serif-body text-lg focus:outline-none focus:border-[#03110E] focus:ring-2 focus:ring-[#C9F46B]"><?php echo $data['description']; ?></textarea>
+                        class="w-full px-4 py-2.5 bg-white/80 text-[#03110E] border border-[#03110E]/25 rounded-[8px] font-serif-body text-lg focus:outline-none focus:border-[#03110E] focus:ring-2 focus:ring-[#C9F46B]"><?php echo htmlspecialchars($data['description'] ?? '', ENT_QUOTES, 'UTF-8'); ?></textarea>
                 </div>
 
                 <div class="p-4 bg-[#03110E] text-white rounded-[8px] border border-[#27272A]">
                     <span class="block font-mono-display text-[12px] font-semibold uppercase text-[#A1A1AA] mb-1">
                         File Lama Tersimpan
                     </span>
-                    <a href="<?php echo $data['file_path']; ?>" target="_blank" class="font-mono-display text-xs text-[#C9F46B] hover:text-[#A7FFD0] underline break-all">
-                        <?php echo $data['file_path']; ?>
+                    <a href="<?php echo htmlspecialchars($data['file_path'], ENT_QUOTES, 'UTF-8'); ?>" target="_blank" class="font-mono-display text-xs text-[#C9F46B] hover:text-[#A7FFD0] underline break-all">
+                        <?php echo htmlspecialchars($data['file_path'], ENT_QUOTES, 'UTF-8'); ?>
                     </a>
                 </div>
 

@@ -1,6 +1,7 @@
 <?php
 include 'db.php';
-$result =$conn->query("SELECT * FROM multimedia ORDER BY uploaded_at DESC");
+$stmt = $pdo->query("SELECT * FROM multimedia ORDER BY uploaded_at DESC");
+$rows = $stmt->fetchAll();
 ?>
 
 <!DOCTYPE html>
@@ -109,30 +110,35 @@ $result =$conn->query("SELECT * FROM multimedia ORDER BY uploaded_at DESC");
 
         <!-- Content Section -->
         <main class="pb-[80px]">
-            <?php if ($result->num_rows > 0) {$index = 0;
+            <?php if (count($rows) > 0) {
+                $index = 0;
             ?>
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <?php while ($row =$result->fetch_assoc()) {
+                    <?php foreach ($rows as $row) {
                         $isFeatured = ($index === 0);
-                        $colClass =$isFeatured ? 'lg:col-span-12' : 'lg:col-span-6';
-                        $ext = strtolower($row['file_type']);
+                        $colClass   = $isFeatured ? 'lg:col-span-12' : 'lg:col-span-6';
+                        $ext        = strtolower($row['file_type']);
+                        $filePath   = htmlspecialchars($row['file_path'], ENT_QUOTES, 'UTF-8');
+                        $title      = htmlspecialchars($row['title'], ENT_QUOTES, 'UTF-8');
+                        $desc       = !empty($row['description']) ? htmlspecialchars($row['description'], ENT_QUOTES, 'UTF-8') : 'Tidak ada deskripsi tambahan.';
+                        $uploadedAt = !empty($row['uploaded_at']) ? date('d M Y, H:i', strtotime($row['uploaded_at'])) : '-';
                     ?>
                         <article class="peak-card <?php echo $colClass; ?> reveal" style="animation-delay: <?php echo min($index * 90, 450); ?>ms;">
                             <div class="<?php echo $isFeatured ? 'grid grid-cols-1 lg:grid-cols-12 gap-6 items-center' : 'flex flex-col h-full'; ?>">
                                 <!-- Media Preview Stage -->
                                 <div class="<?php echo $isFeatured ? 'lg:col-span-7 h-72 sm:h-80' : 'h-56 mb-5'; ?> w-full rounded-[8px] bg-[#03110E] border border-[#27272A] overflow-hidden flex items-center justify-center relative">
                                     <?php
-                                    if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif'])) {
-                                        echo "<img src='".$row['file_path']."' alt='".$row['title']."' class='w-full h-full object-cover'>";
+                                    if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp', 'avif'])) {
+                                        echo "<img src='{$filePath}' alt='{$title}' class='w-full h-full object-cover'>";
                                     } elseif (in_array($ext, ['mp4', 'webm'])) {
-                                        echo "<video class='w-full h-full object-contain' controls><source src='".$row['file_path']."' type='video/$ext'></video>";
+                                        echo "<video class='w-full h-full object-contain' controls><source src='{$filePath}' type='video/{$ext}'></video>";
                                     } elseif (in_array($ext, ['mp3', 'wav'])) {
                                         echo "<div class='w-full px-6 py-8 flex flex-col items-center gap-3'>
                                                 <span class='font-mono-display text-xs uppercase tracking-widest text-[#A7FFD0]'>AUDIO STREAM</span>
-                                                <audio class='w-full' controls><source src='".$row['file_path']."' type='audio/$ext'></audio>
+                                                <audio class='w-full' controls><source src='{$filePath}' type='audio/{$ext}'></audio>
                                               </div>";
                                     } else {
-                                        echo "<a href='".$row['file_path']."' target='_blank' class='btn-primary-pill px-5 py-2.5'>DOWNLOAD FILE (.".strtoupper($ext).")</a>";
+                                        echo "<a href='{$filePath}' target='_blank' class='btn-primary-pill px-5 py-2.5'>DOWNLOAD FILE (." . strtoupper(htmlspecialchars($ext)) . ")</a>";
                                     }
                                     ?>
                                 </div>
@@ -142,32 +148,32 @@ $result =$conn->query("SELECT * FROM multimedia ORDER BY uploaded_at DESC");
                                     <div>
                                         <div class="flex items-center justify-between gap-2 mb-3">
                                             <span class="font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full bg-[#03110E] text-[#C9F46B]">
-                                                <?php echo $isFeatured ? 'LATEST // ' . $row['file_type'] :$row['file_type']; ?>
+                                                <?php echo $isFeatured ? 'LATEST // ' . htmlspecialchars($row['file_type']) : htmlspecialchars($row['file_type']); ?>
                                             </span>
                                             <span class="font-mono-display text-[12px] text-[#03110E]/70">
-                                                <?php echo $row['uploaded_at']; ?>
+                                                <?php echo $uploadedAt; ?>
                                             </span>
                                         </div>
 
                                         <h2 class="font-mono-display <?php echo $isFeatured ? 'text-2xl sm:text-3xl' : 'text-xl'; ?> font-medium text-[#03110E] leading-tight mb-3">
-                                            <?php echo $row['title']; ?>
+                                            <?php echo $title; ?>
                                         </h2>
 
                                         <p class="font-serif-body text-lg text-[#03110E]/85 leading-[1.6] mb-6">
-                                            <?php echo !empty($row['description']) ?$row['description'] : 'Tidak ada deskripsi tambahan.'; ?>
+                                            <?php echo $desc; ?>
                                         </p>
                                     </div>
 
                                     <div class="pt-4 border-t border-[#03110E]/15 flex items-center justify-between gap-3">
                                         <span class="font-mono-display text-[12px] font-semibold text-[#03110E]/60">
-                                            ID #<?php echo $row['id']; ?>
+                                            ID #<?php echo (int)$row['id']; ?>
                                         </span>
                                         <div class="flex items-center gap-2">
-                                            <a href="edit.php?id=<?php echo $row['id']; ?>"
+                                            <a href="edit.php?id=<?php echo (int)$row['id']; ?>"
                                                class="font-mono-display text-[12px] font-semibold leading-[1.2] px-4 py-2 rounded-[8px] border border-[#03110E] text-[#03110E] hover:bg-[#03110E] hover:text-[#F6F0DD] transition">
                                                 EDIT
                                             </a>
-                                            <a href="delete.php?id=<?php echo $row['id']; ?>"
+                                            <a href="delete.php?id=<?php echo (int)$row['id']; ?>"
                                                onclick="return confirm('Yakin ingin menghapus file ini?')"
                                                class="font-mono-display text-[12px] font-semibold leading-[1.2] px-4 py-2 rounded-[8px] bg-[#03110E] text-[#C9F46B] hover:bg-red-950 hover:text-red-200 transition">
                                                 DELETE

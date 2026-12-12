@@ -1,40 +1,61 @@
 <?php
 include 'db.php';
 
-$id = $_POST['id'];
-$title = $_POST['title'];
-$description = $_POST['description'];
+$id          = (int)($_POST['id'] ?? 0);
+$title       = $_POST['title'] ?? '';
+$description = $_POST['description'] ?? '';
 
-$result = $conn->query("SELECT * FROM multimedia WHERE id=$id");
-$data = $result->fetch_assoc();
-$oldFile = $data['file_path'];
-$oldType = $data['file_type'];
+$stmt = $pdo->prepare("SELECT * FROM multimedia WHERE id = :id");
+$stmt->execute([':id' => $id]);
+$data = $stmt->fetch();
 
-if (!empty($_FILES["file"]["name"])) {
-    $targetDir = "uploads/";
-    $fileName = basename($_FILES["file"]["name"]);
-    $targetFilePath = $targetDir . time() . "_" . $fileName;
-    $fileType = strtolower(pathinfo($targetFilePath, PATHINFO_EXTENSION));
+$oldFile = $data['file_path'] ?? '';
 
-    if (move_uploaded_file($_FILES["file"]["tmp_name"], $targetFilePath)) {
-        if (file_exists($oldFile)) unlink($oldFile); // hapus file lama
-        $sql = "UPDATE multimedia SET title='$title', description='$description', file_path='$targetFilePath', file_type='$fileType' WHERE id=$id";
-    }
-} else {
-    $sql = "UPDATE multimedia SET title='$title', description='$description' WHERE id=$id";
-}
-
-$isSuccess = false;
-$statusTitle = "";
+$isSuccess     = false;
+$statusTitle   = "";
 $statusMessage = "";
+$hasNewFile    = !empty($_FILES["file"]["name"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK;
 
-if (isset($sql) && $conn->query($sql) === TRUE) {
-    $isSuccess = true;
-    $statusTitle = "Data berhasil diupdate.";
-    $statusMessage = "Perubahan metadata" . (!empty($_FILES["file"]["name"]) ? " dan penggantian berkas baru" : "") . " telah disimpan.";
-} else {
-    $statusTitle = "Gagal mengupdate data.";
-    $statusMessage = "Error: " . $conn->error;
+try {
+    if ($hasNewFile) {
+        $fileName     = basename($_FILES["file"]["name"]);
+        $fileType     = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        $mimeType     = $_FILES["file"]["type"] ?? 'application/octet-stream';
+        $uploadResult = uploadToSupabase($_FILES["file"]["tmp_name"], $fileName, $mimeType);
+
+        if ($uploadResult['success']) {
+            deleteFromSupabase($oldFile);
+            $newUrl = $uploadResult['url'];
+
+            $updateStmt = $pdo->prepare("UPDATE multimedia SET title = :title, description = :description, file_path = :file_path, file_type = :file_type WHERE id = :id");
+            $updateStmt->execute([
+                ':title'       => $title,
+                ':description' => $description,
+                ':file_path'   => $newUrl,
+                ':file_type'   => $fileType,
+                ':id'          => $id,
+            ]);
+            $isSuccess     = true;
+            $statusTitle   = "Data berhasil diupdate.";
+            $statusMessage = "Perubahan metadata dan penggantian berkas baru telah disimpan.";
+        } else {
+            $statusTitle   = "Gagal mengupload file baru.";
+            $statusMessage = htmlspecialchars($uploadResult['error']);
+        }
+    } else {
+        $updateStmt = $pdo->prepare("UPDATE multimedia SET title = :title, description = :description WHERE id = :id");
+        $updateStmt->execute([
+            ':title'       => $title,
+            ':description' => $description,
+            ':id'          => $id,
+        ]);
+        $isSuccess     = true;
+        $statusTitle   = "Data berhasil diupdate.";
+        $statusMessage = "Perubahan metadata telah disimpan.";
+    }
+} catch (PDOException $e) {
+    $statusTitle   = "Gagal mengupdate data.";
+    $statusMessage = "Error: " . htmlspecialchars($e->getMessage());
 }
 ?>
 
@@ -71,7 +92,7 @@ if (isset($sql) && $conn->query($sql) === TRUE) {
     <div class="relative z-10 w-full max-w-lg reveal">
         <div class="bg-[#F6F0DD] text-[#03110E] rounded-[16px] p-[24px] sm:p-8 border border-[#C9F46B]/30 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
             <span class="inline-block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full <?php echo $isSuccess ? 'bg-[#03110E] text-[#A7FFD0]' : 'bg-red-950 text-red-200'; ?> mb-4">
-                <?php echo $isSuccess ? 'UPDATE // RECORD #' . htmlspecialchars($id) : 'UPDATE // FAILED'; ?>
+                <?php echo $isSuccess ? 'UPDATE // RECORD #' . htmlspecialchars((string)$id) : 'UPDATE // FAILED'; ?>
             </span>
 
             <h2 class="font-mono-display text-2xl sm:text-3xl font-medium text-[#03110E] leading-tight mb-3">
