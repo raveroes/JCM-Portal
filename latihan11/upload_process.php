@@ -1,0 +1,92 @@
+<?php
+include 'db.php';
+
+$title =$_POST['title'];
+$description =$_POST['description'];
+
+$targetDir = "uploads/";
+if (!is_dir($targetDir)) {
+    mkdir($targetDir, 0777, true);
+}
+
+$fileName = basename($_FILES["file"]["name"]);
+$targetFilePath = $targetDir . time() . "_" . $fileName;
+$fileType = strtolower(pathinfo($targetFilePath, PATHINFO_EXTENSION));
+
+$isSuccess = false;
+$statusTitle = "";
+$statusMessage = "";
+
+if (move_uploaded_file($_FILES["file"]["tmp_name"], $targetFilePath)) {$sql = "INSERT INTO multimedia (title, description, file_path, file_type)
+            VALUES ('$title', '$description', '$targetFilePath', '$fileType')";
+    if ($conn->query($sql) === TRUE) {$isSuccess = true;
+        $statusTitle = "File berhasil diupload.";
+        $statusMessage = "Berkas \"" . htmlspecialchars($title) . "\" telah disimpan ke server dan dicatat di database.";
+    } else {
+        $statusTitle = "Database Error";
+        $statusMessage = "Error: " . $conn->error;
+    }
+} else {
+    $statusTitle = "Gagal mengupload file.";
+    $statusMessage = "Terjadi kendala saat memindahkan file ke direktori tujuan.";
+}
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Status Upload — PeakPath</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #03110E;
+            color: #FFFFFF;
+            font-family: 'Instrument Serif', Georgia, serif;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        .font-mono-display { font-family: 'IBM Plex Mono', monospace; }
+        .font-serif-body { font-family: 'Instrument Serif', Georgia, serif; }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .reveal { animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-6 relative selection:bg-[#C9F46B] selection:text-black">
+    <div class="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(167,255,208,0.12),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(201,244,107,0.10),transparent_45%)]"></div>
+
+    <div class="relative z-10 w-full max-w-lg reveal">
+        <div class="bg-[#F6F0DD] text-[#03110E] rounded-[16px] p-[24px] sm:p-8 border border-[#C9F46B]/30 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+            <span class="inline-block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full <?php echo $isSuccess ? 'bg-[#03110E] text-[#C9F46B]' : 'bg-red-950 text-red-200'; ?> mb-4">
+                <?php echo $isSuccess ? 'UPLOAD // SUCCESS' : 'UPLOAD // FAILED'; ?>
+            </span>
+
+            <h2 class="font-mono-display text-2xl sm:text-3xl font-medium text-[#03110E] leading-tight mb-3">
+                <?php echo $statusTitle; ?>
+            </h2>
+
+            <p class="font-serif-body text-xl text-[#03110E]/85 leading-[1.6] mb-8">
+                <?php echo $statusMessage; ?>
+            </p>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="list.php"
+                   class="px-6 py-3.5 bg-[#C9F46B] hover:bg-[#A7FFD0] text-[#000000] border border-[#03110E] font-mono-display text-[12px] font-semibold leading-[1.2] uppercase rounded-full transition">
+                    LIHAT DAFTAR FILE &rarr;
+                </a>
+                <a href="upload.php"
+                   class="px-5 py-3.5 border border-[#03110E] text-[#03110E] hover:bg-[#03110E] hover:text-[#F6F0DD] font-mono-display text-[12px] font-semibold leading-[1.2] uppercase rounded-full transition">
+                    + UPLOAD LAGI
+                </a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

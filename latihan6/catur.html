@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PeakPath Chess - Editorial Edition</title>
+
+<!-- Google Fonts: IBM Plex Mono (Display/Label) & Instrument Serif (Body)[cite: 11] -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+
+<style>
+/* =================================================================
+   PEAKPATH DESIGN TOKENS[cite: 11]
+   ================================================================= */
+:root {
+  --color-primary: #C9F46B;
+  --color-secondary: #000000;
+  --color-accent: #A7FFD0;
+  --color-bg: #03110E;
+  --color-surface: #F6F0DD;
+  --color-text-primary: #FFFFFF;
+  --color-text-secondary: #A1A1AA;
+  --color-border: #27272A;
+
+  --font-display: "IBM Plex Mono", monospace;
+  --font-body: "Instrument Serif", serif;
+  --font-label: "IBM Plex Mono", monospace;
+
+  --radius-card: 16px;
+  --radius-control: 8px;
+  --radius-pill: 9999px;
+
+  box-sizing: border-box;
+}
+
+*, *::before, *::after {
+  box-sizing: inherit;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow-x: hidden;
+  padding: 40px 16px;
+}
+
+/* Atmospheric Ambient Background Effect (PeakPath Style)[cite: 11] */
+body::before {
+  content: "";
+  position: absolute;
+  top: -15%; left: -10%;
+  width: 70vw; height: 70vw;
+  background: radial-gradient(circle, rgba(201,244,107,0.07) 0%, rgba(3,17,14,0) 65%);
+  z-index: -1;
+  animation: floatGlow 15s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+body::after {
+  content: "";
+  position: absolute;
+  bottom: -20%; right: -15%;
+  width: 60vw; height: 60vw;
+  background: radial-gradient(circle, rgba(167,255,208,0.05) 0%, rgba(3,17,14,0) 60%);
+  z-index: -1;
+  animation: floatGlow 20s ease-in-out infinite alternate-reverse;
+  pointer-events: none;
+}
+@keyframes floatGlow {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(3%, 6%) scale(1.1); }
+}
+
+/* 
+  Layout Baru: Dasbor di Kiri, Papan di Kanan 
+*/
+.app-container {
+  width: 100%;
+  max-width: 1040px;
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 24px;
+  position: relative;
+  z-index: 2;
+}
+
+/* ================= DASBOR (KOLOM KIRI) ================= */
+.side-dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  font-weight: 500;
+  margin: 0 0 8px 0;
+  letter-spacing: -1px;
+  color: var(--color-primary);
+  line-height: 1.1;
+}
+
+.subtitle-desc {
+  color: var(--color-text-secondary);
+  font-size: 1.1rem;
+  margin-bottom: 16px;
+}
+
+.player-card, .history-card {
+  background: rgba(246, 240, 221, 0.03);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  transition: all 0.3s ease;
+}
+
+.player-card {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.player-card.active {
+  border-color: rgba(201, 244, 107, 0.4);
+  background: rgba(201, 244, 107, 0.05);
+}
+
+.player-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.player-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.player-name-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.player-name {
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.captured-pieces {
+  font-size: 1rem;
+  min-height: 1.2em;
+  color: var(--color-text-secondary);
+}
+
+.clock-display {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 500;
+  padding: 6px 10px;
+  border-radius: var(--radius-control);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+  min-width: 75px;
+  text-align: center;
+}
+
+.player-card.active .clock-display {
+  color: var(--color-primary);
+  border-color: rgba(201, 244, 107, 0.3);
+}
+
+.clock-display.low-time {
+  color: #FF5A5A !important;
+  border-color: rgba(255, 90, 90, 0.5) !important;
+  animation: pulseLowTime 1s infinite alternate;
+}
+
+@keyframes pulseLowTime {
+  0% { opacity: 1; }
+  100% { opacity: 0.5; }
+}
+
+.history-card {
+  padding: 20px;
+  flex: 1;
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-title {
+  font-family: var(--font-label);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-accent);
+  margin-bottom: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  font-family: var(--font-display);
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 8px;
+}
+
+.history-list::-webkit-scrollbar { width: 4px; }
+.history-list::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 4px; }
+
+.move-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.02);
+}
+.move-row:nth-child(even) { background: transparent; }
+.move-num { color: var(--color-text-secondary); width: 30px; font-size: 12px; }
+.move-w, .move-b { width: 45%; color: var(--color-text-primary); }
+
+
+/* ================= PAPAN CATUR (KOLOM KANAN) ================= */
+.board-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: rgba(246, 240, 221, 0.02);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 24px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.controls-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+select, button {
+  font-family: var(--font-label);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-primary);
+  outline: none;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+select:hover, button:hover {
+  border-color: rgba(255,255,255,0.3);
+}
+
+select option {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+
+button.p {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-secondary);
+  border-radius: var(--radius-pill);
+}
+button.p:hover {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  transform: translateY(-2px);
+}
+
+.btn-audio.muted {
+  opacity: 0.5;
+  text-decoration: line-through;
+  background: transparent;
+}
+
+#status {
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  min-height: 1.5em;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: 8px;
+}
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  overflow: hidden;
+  user-select: none;
+  border: 1px solid var(--color-border);
+  box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+}
+
+.sq {
+  position: relative;
+  min-width: 0; min-height: 0;
+  display: flex;
+  align-items: center; justify-content: center;
+  cursor: pointer;
+  font-size: min(8vw, 54px);
+  line-height: 1;
+  transition: background-color 0.2s ease;
+  overflow: hidden;
+}
+
+.sq.l { background: rgba(255, 255, 255, 0.08); }
+.sq.d { background: rgba(0, 0, 0, 0.4); }
+
+.sq.last::before {
+  content: ""; position: absolute; inset: 0;
+  background: rgba(201, 244, 107, 0.15);
+  pointer-events: none;
+}
+
+.sq.sel {
+  box-shadow: inset 0 0 0 2px var(--color-primary);
+  background: rgba(201, 244, 107, 0.2) !important;
+}
+
+.sq.chk {
+  box-shadow: inset 0 0 15px rgba(255, 90, 90, 0.6);
+  background: rgba(255, 90, 90, 0.2) !important;
+}
+
+.sq.hint::before {
+  content: ""; position: absolute;
+  width: 25%; height: 25%;
+  border-radius: 50%;
+  background: var(--color-accent);
+  opacity: 0.6;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sq.hint.cap::after {
+  content: ""; position: absolute;
+  width: 80%; height: 80%; background: none;
+  border: 3px solid var(--color-accent);
+  border-radius: 50%;
+  opacity: 0.7;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pc {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 0.15s ease;
+}
+.sq:hover .pc { transform: scale(1.08); }
+
+.pw { color: var(--color-surface); text-shadow: 0 2px 5px rgba(0,0,0,0.8); }
+.pb { color: #000; text-shadow: 0 0 3px rgba(255,255,255,0.4); }
+
+.co {
+  position: absolute;
+  font-family: var(--font-label);
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  pointer-events: none;
+  z-index: 3;
+}
+.co.r { top: 4px; left: 4px; }
+.co.f { bottom: 4px; right: 4px; }
+
+/* ================= MODALS ================= */
+.modal, .endgame-modal {
+  position: fixed; inset: 0;
+  background: rgba(3, 17, 14, 0.85);
+  backdrop-filter: blur(8px);
+  display: none; align-items: center; justify-content: center; z-index: 50;
+}
+.modal.on, .endgame-modal.on { display: flex; }
+
+.modal > div {
+  background: rgba(39, 39, 42, 0.9);
+  border: 1px solid var(--color-border);
+  padding: 24px;
+  border-radius: var(--radius-card);
+  display: flex; flex-direction: column; gap: 16px;
+  align-items: center;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.8);
+}
+.modal span {
+  font-family: var(--font-label);
+  font-size: 14px;
+  color: var(--color-primary);
+  text-transform: uppercase;
+}
+#pbtns { display: flex; gap: 8px; }
+.modal button { font-size: 2.2rem; padding: 8px 16px; background: var(--color-bg); }
+.modal button:hover { background: rgba(255,255,255,0.1); }
+
+.endgame-box {
+  background: rgba(39, 39, 42, 0.95);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-card);
+  padding: 40px;
+  max-width: 400px;
+  width: 90%;
+  text-align: center;
+  box-shadow: 0 10px 40px rgba(201, 244, 107, 0.15);
+}
+
+.endgame-title {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  letter-spacing: -1px;
+  margin-bottom: 12px;
+}
+
+.endgame-desc {
+  font-family: var(--font-body);
+  font-size: 1.2rem;
+  color: var(--color-text-secondary);
+  margin-bottom: 24px;
+}
+
+@media (max-width: 860px) {
+  .app-container { grid-template-columns: 1fr; }
+  .history-card { min-height: 120px; max-height: 200px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app-container">
+
+  <!-- KOLOM KIRI: DASBOR INFORMASI PEMAIN & HISTORI -->
+  <div class="side-dashboard">
+    <div>
+      <h1>PeakPath</h1>
+      <p class="subtitle-desc">Tactical analysis environment.</p>
+    </div>
+
+    <!-- Kartu Pemain Hitam -->
+    <div class="player-card" id="card-black">
+      <div class="player-info">
+        <div class="player-avatar">♚</div>
+        <div class="player-name-box">
+          <div class="player-name" id="name-black">HITAM</div>
+          <div class="captured-pieces" id="cap-black"></div>
+        </div>
+      </div>
+      <div class="clock-display" id="clock-black">05:00</div>
+    </div>
+
+    <!-- Histori Langkah -->
+    <div class="history-card">
+      <div class="history-title">Match History</div>
+      <div class="history-list" id="move-history"></div>
+    </div>
+
+    <!-- Kartu Pemain Putih -->
+    <div class="player-card active" id="card-white">
+      <div class="player-info">
+        <div class="player-avatar">♔</div>
+        <div class="player-name-box">
+          <div class="player-name" id="name-white">PUTIH</div>
+          <div class="captured-pieces" id="cap-white"></div>
+        </div>
+      </div>
+      <div class="clock-display" id="clock-white">05:00</div>
+    </div>
+  </div>
+
+  <!-- KOLOM KANAN: PAPAN CATUR & TOMBOL UTAMA -->
+  <div class="board-section">
+    <div class="controls-row">
+      <div class="bar">
+        <select id="mode" aria-label="Mode">
+          <option value="w">Player vs AI</option>
+          <option value="b">AI vs Player</option>
+          <option value="2">Player vs Player</option>
+        </select>
+        <select id="lvl" aria-label="Tingkat AI">
+          <option value="1">Easy</option>
+          <option value="2" selected>Medium</option>
+          <option value="3">Hard</option>
+        </select>
+        <select id="timer-setting" aria-label="Pengaturan Waktu">
+          <option value="0">No Timer</option>
+          <option value="180">3 Min</option>
+          <option value="300" selected>5 Min</option>
+          <option value="600">10 Min</option>
+        </select>
+      </div>
+
+      <div class="bar">
+        <button type="button" id="btn-music" class="btn-audio" title="Musik Latar">BGM</button>
+        <button type="button" id="btn-sfx" class="btn-audio" title="Efek Suara">SFX</button>
+      </div>
+    </div>
+
+    <div id="status">Giliran Putih</div>
+    <div id="board"></div>
+
+    <div class="controls-row" style="margin-top: 8px;">
+      <div class="bar">
+        <button id="undo">Undo Move</button>
+        <button id="flip">Flip Board</button>
+      </div>
+      <button class="p" id="new">Restart Session</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- MODAL PROMOSI BIDAK -->
+<div class="modal" id="promo">
+  <div>
+    <span>Promote Pawn To:</span>
+    <span id="pbtns"></span>
+  </div>
+</div>
+
+<!-- OVERLAY WINNER / BANNER AKHIR GAME -->
+<div class="endgame-modal" id="endgame-modal">
+  <div class="endgame-box">
+    <div class="endgame-title" id="endgame-title">SKAKMAT!</div>
+    <div class="endgame-desc" id="endgame-desc">Putih Memenangkan Pertandingan.</div>
+    <button class="p" id="endgame-restart" style="width: 100%; padding: 12px;">New Match</button>
+  </div>
+</div>
+
+<script>
+/* ========================================================
+   SISTEM AUDIO RETRO (Web Audio API - Offline)
+   (Dipertahankan Utuh dari file sumber)
+   ======================================================== */
+class ChessAudio {
+  constructor() {
+    this.ctx = null;
+    this.bgmPlaying = false;
+    this.musicEnabled = true;
+    this.sfxEnabled = true;
+    this.bgmTimer = null;
+    this.step = 0;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        this.ctx = new AudioContextClass();
+      }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  playSelect() {
+    if (!this.sfxEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(360, t);
+    osc.frequency.exponentialRampToValueAtTime(180, t + 0.045);
+    gain.gain.setValueAtTime(0.18, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.045);
+  }
+
+  playMove() {
+    if (!this.sfxEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+
+    const osc1 = this.ctx.createOscillator();
+    const gain1 = this.ctx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(160, t);
+    osc1.frequency.exponentialRampToValueAtTime(55, t + 0.08);
+    gain1.gain.setValueAtTime(0.3, t);
+    gain1.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+    osc1.connect(gain1);
+    gain1.connect(this.ctx.destination);
+    osc1.start(t);
+    osc1.stop(t + 0.08);
+
+    const osc2 = this.ctx.createOscillator();
+    const gain2 = this.ctx.createGain();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(420, t);
+    osc2.frequency.exponentialRampToValueAtTime(110, t + 0.04);
+    gain2.gain.setValueAtTime(0.15, t);
+    gain2.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    osc2.connect(gain2);
+    gain2.connect(this.ctx.destination);
+    osc2.start(t);
+    osc2.stop(t + 0.04);
+  }
+
+  playCapture() {
+    if (!this.sfxEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+
+    const osc1 = this.ctx.createOscillator();
+    const gain1 = this.ctx.createGain();
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(320, t);
+    osc1.frequency.exponentialRampToValueAtTime(100, t + 0.06);
+    gain1.gain.setValueAtTime(0.35, t);
+    gain1.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+    osc1.connect(gain1);
+    gain1.connect(this.ctx.destination);
+    osc1.start(t);
+    osc1.stop(t + 0.06);
+  }
+
+  playCheck() {
+    if (!this.sfxEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    [440, 659.25].forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const start = t + idx * 0.09;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.22, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.29);
+    });
+  }
+
+  playCheckmate() {
+    if (!this.sfxEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99];
+    notes.forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      const start = t + i * 0.11;
+      const dur = (i === notes.length - 1) ? 0.75 : 0.22;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.24, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    });
+  }
+
+  playClick() {
+    if (!this.sfxEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(700, t);
+    osc.frequency.exponentialRampToValueAtTime(240, t + 0.035);
+    gain.gain.setValueAtTime(0.12, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.035);
+  }
+
+  startBGM() {
+    if (!this.musicEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+    if (this.bgmPlaying) return;
+    this.bgmPlaying = true;
+    this.step = 0;
+    this.scheduleNextBGMNote();
+  }
+
+  stopBGM() {
+    this.bgmPlaying = false;
+    if (this.bgmTimer) {
+      clearTimeout(this.bgmTimer);
+      this.bgmTimer = null;
+    }
+  }
+
+  scheduleNextBGMNote() {
+    if (!this.bgmPlaying || !this.musicEnabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const melodySeq = [
+      440.0, 523.25, 659.25, 523.25, 440.0, 392.0, 329.63, 392.0,
+      349.23, 440.0, 523.25, 659.25, 523.25, 440.0, 392.0, 349.23
+    ];
+
+    const noteIdx = this.step % melodySeq.length;
+    const t = this.ctx.currentTime;
+    const freq = melodySeq[noteIdx];
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(800, t);
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.03, t + 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(t);
+    osc.stop(t + 0.39);
+
+    this.step++;
+    this.bgmTimer = setTimeout(() => {
+      this.scheduleNextBGMNote();
+    }, 280);
+  }
+
+  toggleMusic() {
+    this.musicEnabled = !this.musicEnabled;
+    if (this.musicEnabled) {
+      this.startBGM();
+    } else {
+      this.stopBGM();
+    }
+    return this.musicEnabled;
+  }
+
+  toggleSFX() {
+    this.sfxEnabled = !this.sfxEnabled;
+    return this.sfxEnabled;
+  }
+}
+
+const snd = new ChessAudio();
+
+/* ========================================================
+   LOGIKA PERMAINAN CATUR & WAKTU (Dipertahankan)
+   ======================================================== */
+const G = { P:'♟', N:'♞', B:'♝', R:'♜', Q:'♛', K:'♚', p:'♙', n:'♘', b:'♗', r:'♖', q:'♕', k:'♔' };
+const V = { p:100, n:320, b:330, r:500, q:900, k:20000 };
+const KN = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const ORTH = [[-1,0],[1,0],[0,-1],[0,1]];
+const DIA = [[-1,-1],[-1,1],[1,-1],[1,1]];
+const KG = ORTH.concat(DIA);
+
+const isW = p => !!p && p === p.toUpperCase();
+const nm = i => 'abcdefgh'[i & 7] + (8 - (i >> 3));
+
+const PAWN = `<svg viewBox="0 0 45 45" width="0.82em" height="0.82em" style="display:block"><path stroke-width="1.6" stroke-linecap="round" d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.96 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.26-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z"/></svg>`;
+
+const glyph = p => G[p] || PAWN;
+
+function init() {
+  const b = [
+    'r','n','b','q','k','b','n','r',
+    'p','p','p','p','p','p','p','p',
+    '','','','','','','','',
+    '','','','','','','','',
+    '','','','','','','','',
+    '','','','','','','','',
+    'P','P','P','P','P','P','P','P',
+    'R','N','B','Q','K','B','N','R'
+  ];
+  return { b, turn: 'w', castle: { K:1, Q:1, k:1, q:1 }, eps: -1, half: 0 };
+}
+
+function attacked(b, sq, byW) {
+  const r = sq >> 3, c = sq & 7;
+  const at = (rr, cc) => (0 <= rr && rr < 8 && 0 <= cc && cc < 8) ? b[rr * 8 + cc] : '';
+
+  const pr = byW ? r + 1 : r - 1;
+  const P = byW ? 'P' : 'p';
+  if (at(pr, c - 1) === P || at(pr, c + 1) === P) return true;
+
+  const N = byW ? 'N' : 'n';
+  const E = byW ? 'K' : 'k';
+  for (const [dr, dc] of KN) if (at(r + dr, c + dc) === N) return true;
+  for (const [dr, dc] of KG) if (at(r + dr, c + dc) === E) return true;
+
+  const R = byW ? 'R' : 'r';
+  const B = byW ? 'B' : 'b';
+  const Q = byW ? 'Q' : 'q';
+  for (const [dirs, X] of [[ORTH, R], [DIA, B]]) {
+    for (const [dr, dc] of dirs) {
+      let rr = r + dr, cc = c + dc;
+      while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+        const p = b[rr * 8 + cc];
+        if (p) {
+          if (p === Q || p === X) return true;
+          break;
+        }
+        rr += dr; cc += dc;
+      }
+    }
+  }
+  return false;
+}
+
+function pseudo(s) {
+  const b = s.b, w = s.turn === 'w', out = [];
+  for (let f = 0; f < 64; ++f) {
+    const p = b[f];
+    if (!p || isW(p) !== w) continue;
+
+    const r = f >> 3, c = f & 7;
+    const t = p.toLowerCase();
+
+    if (t === 'p') {
+      const dir = w ? -1 : 1, pr = r + dir;
+      if (pr >= 0 && pr < 8) {
+        const addPawnMove = (to, ep = 0) => {
+          if (pr === (w ? 0 : 7)) {
+            for (const q of (w ? ['Q','R','B','N'] : ['q','r','b','n'])) out.push({ f, t:to, p:q, ep });
+          } else {
+            out.push({ f, t:to, ep });
+          }
+        };
+        if (!b[pr * 8 + c]) {
+          addPawnMove(pr * 8 + c);
+          if (r === (w ? 6 : 1) && !b[(r + 2 * dir) * 8 + c]) out.push({ f, t:(r + 2 * dir) * 8 + c });
+        }
+        for (const dc of [-1, 1]) {
+          const cc = c + dc;
+          if (cc >= 0 && cc < 8) {
+            const to = pr * 8 + cc;
+            if (b[to] && isW(b[to]) !== w) addPawnMove(to);
+            else if (to === s.eps) addPawnMove(to, 1);
+          }
+        }
+      }
+    } else if (t === 'n' || t === 'k') {
+      for (const [dr, dc] of (t === 'n' ? KN : KG)) {
+        const rr = r + dr, cc = c + dc;
+        if (rr < 0 || rr > 7 || cc < 0 || cc > 7) continue;
+        const q = b[rr * 8 + cc];
+        if (!q || isW(q) !== w) out.push({ f, t:rr * 8 + cc });
+      }
+      if (t === 'k') {
+        const kSq = w ? 60 : 4;
+        if (f === kSq && !attacked(b, kSq, !w)) {
+          if (s.castle[w ? 'K' : 'k'] && !b[kSq + 1] && !b[kSq + 2] && !attacked(b, kSq + 1, !w) && !attacked(b, kSq + 2, !w)) {
+            out.push({ f, t:kSq + 2, cs:1 });
+          }
+          if (s.castle[w ? 'Q' : 'q'] && !b[kSq - 1] && !b[kSq - 2] && !b[kSq - 3] && !attacked(b, kSq - 1, !w) && !attacked(b, kSq - 2, !w)) {
+            out.push({ f, t:kSq - 2, cs:1 });
+          }
+        }
+      }
+    } else {
+      const dirs = t === 'r' ? ORTH : (t === 'b' ? DIA : KG);
+      for (const [dr, dc] of dirs) {
+        let rr = r + dr, cc = c + dc;
+        while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8) {
+          const q = b[rr * 8 + cc];
+          if (!q) {
+            out.push({ f, t:rr * 8 + cc });
+          } else {
+            if (isW(q) !== w) out.push({ f, t:rr * 8 + cc });
+            break;
+          }
+          rr += dr; cc += dc;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function apply(s, n) {
+  const b = s.b.slice(), u = s.turn === 'w', p = b[n.f], cap = b[n.t];
+  b[n.t] = n.p ? n.p : p;
+  b[n.f] = '';
+  if (n.ep) b[n.t + (u ? 8 : -8)] = '';
+  if (n.cs) {
+    if (n.t === 62) { b[61] = b[63]; b[63] = ''; }
+    else if (n.t === 58) { b[59] = b[56]; b[56] = ''; }
+    else if (n.t === 6) { b[5] = b[7]; b[7] = ''; }
+    else if (n.t === 2) { b[3] = b[0]; b[0] = ''; }
+  }
+  const c = { ...s.castle };
+  if (p === 'K') { c.K = 0; c.Q = 0; }
+  if (p === 'k') { c.k = 0; c.q = 0; }
+  if (n.f === 63 || n.t === 63) c.K = 0;
+  if (n.f === 56 || n.t === 56) c.Q = 0;
+  if (n.f === 7 || n.t === 7) c.k = 0;
+  if (n.f === 0 || n.t === 0) c.q = 0;
+  const pawnp = p.toLowerCase() === 'p';
+  return { b, turn: u ? 'b' : 'w', castle: c, eps: pawnp && Math.abs(n.t - n.f) === 16 ? (n.f + n.t) / 2 : -1, half: (cap || pawnp) ? 0 : s.half + 1 };
+}
+
+function legal(s) {
+  const u = s.turn === 'w';
+  return pseudo(s).filter(n => {
+    const ns = apply(s, n);
+    return !attacked(ns.b, ns.b.indexOf(u ? 'K' : 'k'), !u);
+  });
+}
+
+function inCheck(s) {
+  const u = s.turn === 'w';
+  return attacked(s.b, s.b.indexOf(u ? 'K' : 'k'), !u);
+}
+
+function evals(s) {
+  let v = 0;
+  for (let i = 0; i < 64; ++i) {
+    const p = s.b[i]; if (!p) continue;
+    const u = isW(p), t = p.toLowerCase();
+    const r = i >> 3, c = i & 7;
+    const cen = 14 - Math.abs((2 * r) - 7) - Math.abs((2 * c) - 7);
+    let x = V[t] || 0;
+    if (t === 'n' || t === 'b') x += cen * 3;
+    if (t === 'p') x += cen * 1.5 + (u ? 7 - r : r) * 5;
+    v += u ? x : -x;
+  }
+  return v;
+}
+
+function order(s, ns) {
+  const sc = n => {
+    const victim = s.b[n.t] ? V[s.b[n.t].toLowerCase()] : 0;
+    const attacker = V[s.b[n.f].toLowerCase()];
+    return (victim * 10 - attacker) + (n.p ? 900 : 0);
+  };
+  return ns.sort((a, b) => sc(b) - sc(a));
+}
+
+function nega(s, d, a, b) {
+  const ns = legal(s);
+  if (!ns.length) return inCheck(s) ? -99999 - d : 0;
+  if (d === 0) return (s.turn === 'w' ? 1 : -1) * evals(s);
+  for (const n of order(s, ns)) {
+    const v = -nega(apply(s, n), d - 1, -b, -a);
+    if (v >= b) return b;
+    if (v > a) a = v;
+  }
+  return a;
+}
+
+const LV = { 1: { d:1, n:80 }, 2: { d:2, n:10 }, 3: { d:3, n:3 } };
+
+function best(s, l) {
+  let bv = -Infinity, bm = null;
+  const leg = order(s, legal(s));
+  if (!leg.length) return null;
+  for (const n of leg) {
+    const v = -nega(apply(s, n), LV[l].d - 1, -1e9, 1e9) + Math.random() * LV[l].n;
+    if (v > bv) { bv = v; bm = n; }
+  }
+  return bm;
+}
+
+/* ========================================================
+   SISTEM WAKTU & STATE DASHBOARD BARU
+   ======================================================== */
+let H = [{ s:init() }];
+let sel = -1, flipped = false, busy = false, over = false, gen = 0, pending = null;
+
+let timerInterval = null, timeWhite = 300, timeBlack = 300, timerInitial = 300;
+
+const $ = id => document.getElementById(id);
+const cur = () => H[H.length - 1].s;
+
+const human = () => { const m = $('mode').value; return m === '2' ? 'wb' : m; };
+const humanTurn = () => { const h = human(); return h.includes(cur().turn); };
+
+function formatTime(seconds) {
+  if (seconds <= 0) return "00:00";
+  const m = Math.floor(seconds / 60), s = seconds % 60;
+  return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+}
+
+function startClock() {
+  stopClock();
+  if (timerInitial <= 0 || over) return;
+  timerInterval = setInterval(() => {
+    const s = cur();
+    if (s.turn === 'w') {
+      timeWhite--; if (timeWhite <= 0) { timeWhite = 0; triggerTimeOut('w'); }
+    } else {
+      timeBlack--; if (timeBlack <= 0) { timeBlack = 0; triggerTimeOut('b'); }
+    }
+    updateClockDisplay();
+  }, 1000);
+}
+
+function stopClock() {
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+}
+
+function triggerTimeOut(loserTurn) {
+  stopClock();
+  over = true;
+  const winner = loserTurn === 'w' ? 'Hitam' : 'Putih';
+  showEndgameModal('WAKTU HABIS!', `${winner} Menang karena Keunggulan Waktu.`);
+  snd.playCheckmate();
+}
+
+function updateClockDisplay() {
+  $('clock-white').textContent = formatTime(timeWhite);
+  $('clock-black').textContent = formatTime(timeBlack);
+  $('clock-white').classList.toggle('low-time', timeWhite <= 30 && timerInitial > 0);
+  $('clock-black').classList.toggle('low-time', timeBlack <= 30 && timerInitial > 0);
+}
+
+function showEndgameModal(title, desc) {
+  $('endgame-title').textContent = title;
+  $('endgame-desc').textContent = desc;
+  $('endgame-modal').classList.add('on');
+}
+
+function updateCapturedPiecesAndHistory() {
+  const initialCounts = { P:8, N:2, B:2, R:2, Q:1, p:8, n:2, b:2, r:2, q:1 };
+  const currentCounts = { P:0, N:0, B:0, R:0, Q:0, p:0, n:0, b:0, r:0, q:0 };
+  const b = cur().b;
+  for (let i = 0; i < 64; ++i) {
+    if (b[i] && b[i] !== 'K' && b[i] !== 'k') currentCounts[b[i]] = (currentCounts[b[i]] || 0) + 1;
+  }
+
+  let capByBlack = '';
+  ['P','N','B','R','Q'].forEach(p => {
+    const diff = (initialCounts[p] || 0) - (currentCounts[p] || 0);
+    if (diff > 0) capByBlack += G[p].repeat(diff);
+  });
+  $('cap-black').textContent = capByBlack;
+
+  let capByWhite = '';
+  ['p','n','b','r','q'].forEach(p => {
+    const diff = (initialCounts[p] || 0) - (currentCounts[p] || 0);
+    if (diff > 0) capByWhite += G[p].repeat(diff);
+  });
+  $('cap-white').textContent = capByWhite;
+
+  let historyHtml = '';
+  for (let i = 1; i < H.length; i += 2) {
+    const moveNum = Math.floor(i / 2) + 1;
+    const wMove = H[i] ? nm(H[i].m.f) + '→' + nm(H[i].m.t) : '';
+    const bMove = H[i+1] ? nm(H[i+1].m.f) + '→' + nm(H[i+1].m.t) : '';
+    historyHtml += `<div class="move-row"><span class="move-num">${moveNum}.</span><span class="move-w">${wMove}</span><span class="move-b">${bMove}</span></div>`;
+  }
+  const histElem = $('move-history');
+  histElem.innerHTML = historyHtml;
+  histElem.scrollTop = histElem.scrollHeight;
+}
+
+function render() {
+  const s = cur(), legMoves = legal(s), chk = inCheck(s), w = s.turn === 'w';
+  const tg = new Set(legMoves.filter(m => m.f === sel).map(m => m.t));
+  const lastM = H[H.length - 1].m;
+  const ksq = chk ? s.b.indexOf(w ? 'K' : 'k') : -1;
+  let html = '';
+
+  for (let k = 0; k < 64; ++k) {
+    const i = flipped ? 63 - k : k, r = i >> 3, c = i & 7, p = s.b[i];
+    let cls = `sq ${(r + c) % 2 ? 'd' : 'l'}`;
+    if (i === sel) cls += ' sel';
+    if (i === ksq) cls += ' chk';
+    if (lastM && (i === lastM.f || i === lastM.t)) cls += ' last';
+    if (tg.has(i)) cls += p ? ' hint cap' : ' hint';
+    html += `<div class="${cls}" data-i="${i}"><span class="co r">${8 - r}</span><span class="co f">${'abcdefgh'[c]}</span>${p ? `<span class="pc ${isW(p) ? 'pw' : 'pb'}">${glyph(p)}</span>` : ''}</div>`;
+  }
+
+  $('board').innerHTML = html;
+  $('card-white').classList.toggle('active', w && !over);
+  $('card-black').classList.toggle('active', !w && !over);
+
+  let statusText = '';
+  if (!legMoves.length) {
+    over = true; stopClock();
+    if (chk) {
+      statusText = `Skakmat! ${w ? 'Hitam' : 'Putih'} menang.`;
+      showEndgameModal('SKAKMAT!', `${w ? 'Hitam' : 'Putih'} memenangkan pertandingan.`);
+    } else {
+      statusText = 'Remis (Pat).';
+      showEndgameModal('REMIS', 'Pertandingan berakhir seri (Stalemate).');
+    }
+  } else if (s.half >= 100) {
+    over = true; stopClock();
+    statusText = 'Remis (aturan 50 langkah).';
+    showEndgameModal('REMIS', 'Aturan 50 Langkah Tanpa Pemakanan.');
+  } else {
+    statusText = `Giliran ${w ? 'Putih' : 'Hitam'}` + (chk ? ' - Skak!' : '') + (busy ? ' (komputer berpikir...)' : '');
+  }
+
+  $('status').textContent = statusText;
+  updateCapturedPiecesAndHistory();
+  updateClockDisplay();
+}
+
+function doMove(m) {
+  const s = cur(), isCap = !!s.b[m.t] || !!m.ep, ns = apply(s, m);
+  H.push({ s:ns, m });
+  sel = -1;
+  if (H.length === 2 && timerInitial > 0) startClock();
+  render();
+
+  const legMoves = legal(ns), chk = inCheck(ns);
+  if (!legMoves.length && chk) snd.playCheckmate();
+  else if (chk) snd.playCheck();
+  else if (isCap) snd.playCapture();
+  else snd.playMove();
+
+  maybeAI();
+}
+
+function maybeAI() {
+  if (over || humanTurn()) return;
+  busy = true; render();
+  const g = ++gen;
+  setTimeout(() => {
+    if (g !== gen) return;
+    const m = best(cur(), $('lvl').value);
+    busy = false; if (m) doMove(m);
+  }, 120);
+}
+
+function click(i) {
+  if (over || busy || !humanTurn()) return;
+  const s = cur(), legMoves = legal(s), mv = legMoves.filter(m => m.f === sel && m.t === i);
+  if (mv.length) {
+    if (mv.length > 1 || mv[0].p) {
+      pending = mv;
+      const w = s.turn === 'w';
+      $('pbtns').innerHTML = (w ? ['Q','R','B','N'] : ['q','r','b','n']).map(q => `<button data-q="${q}" aria-label="${q}">${glyph(q)}</button>`).join('');
+      $('promo').classList.add('on');
+      snd.playClick();
+      return;
+    }
+    doMove(mv[0]); return;
+  }
+  const p = s.b[i], nextSel = (p && isW(p) === (s.turn === 'w')) ? i : -1;
+  if (nextSel !== -1 && nextSel !== sel) snd.playSelect();
+  sel = nextSel; render();
+}
+
+function newGame() {
+  stopClock();
+  H = [{ s:init() }];
+  sel = -1; gen++; busy = false; over = false; flipped = $('mode').value === 'b';
+  timerInitial = parseInt($('timer-setting').value, 10);
+  timeWhite = timerInitial; timeBlack = timerInitial;
+
+  const modeVal = $('mode').value;
+  $('name-black').textContent = modeVal === '2' ? 'HITAM' : (modeVal === 'b' ? 'PEMAIN' : 'KOMPUTER');
+  $('name-white').textContent = modeVal === '2' ? 'PUTIH' : (modeVal === 'w' ? 'PEMAIN' : 'KOMPUTER');
+
+  $('endgame-modal').classList.remove('on');
+  render(); maybeAI();
+}
+
+$('board').onclick = e => { const q = e.target.closest('.sq'); if (q) click(+q.dataset.i); };
+$('pbtns').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !pending) return;
+  snd.playClick();
+  const m = pending.find(x => x.p === b.dataset.q);
+  pending = null; $('promo').classList.remove('on');
+  if (m) doMove(m);
+};
+
+$('new').onclick = () => { snd.playClick(); newGame(); };
+$('endgame-restart').onclick = () => { snd.playClick(); newGame(); };
+$('mode').onchange = () => { snd.playClick(); newGame(); };
+$('lvl').onchange = () => { snd.playClick(); newGame(); };
+$('timer-setting').onchange = () => { snd.playClick(); newGame(); };
+$('flip').onclick = () => { snd.playClick(); flipped = !flipped; render(); };
+$('undo').onclick = () => {
+  if (H.length < 2) return;
+  snd.playClick(); H.pop();
+  if (human() !== 'wb' && H.length > 1 && !humanTurn()) H.pop();
+  gen++; busy = false; over = false; sel = -1;
+  render(); maybeAI();
+};
+
+$('btn-music').onclick = () => {
+  snd.playClick();
+  const on = snd.toggleMusic();
+  $('btn-music').classList.toggle('muted', !on);
+};
+$('btn-sfx').onclick = () => {
+  const on = snd.toggleSFX();
+  if (on) snd.playClick();
+  $('btn-sfx').classList.toggle('muted', !on);
+};
+
+function handleFirstUserInteraction() {
+  snd.init();
+  if (snd.musicEnabled && !snd.bgmPlaying) snd.startBGM();
+  window.removeEventListener('click', handleFirstUserInteraction);
+  window.removeEventListener('keydown', handleFirstUserInteraction);
+  window.removeEventListener('touchstart', handleFirstUserInteraction);
+}
+
+window.addEventListener('click', handleFirstUserInteraction);
+window.addEventListener('keydown', handleFirstUserInteraction);
+window.addEventListener('touchstart', handleFirstUserInteraction);
+
+newGame();
+</script>
+</body>
+</html>

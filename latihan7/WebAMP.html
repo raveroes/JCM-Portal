@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PeakPath Music Player</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #C9F46B;
+    --secondary: #000000;
+    --background: #03110E;
+    --border: #27272A;
+    --surface: rgba(255, 255, 255, 0.03); /* Sleek translucent card */
+    --surface-hover: rgba(201, 244, 107, 0.08);
+    --text-primary: #FFFFFF;
+    --text-secondary: #A1A1AA;
+
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-serif: 'Instrument Serif', serif;
+
+    --gap: 16px;
+    --pad: 24px;
+    --r-card: 16px;
+    --r-control: 8px;
+    --r-pill: 9999px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    background-color: var(--background);
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    padding: 20px;
+  }
+
+  /* Atmospheric Background Canvas */
+  #bg-canvas {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: -1;
+    opacity: 0.8;
+  }
+
+  /* Fullscreen Drag & Drop Overlay */
+  #drop-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(3, 17, 14, 0.85);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary);
+    font-size: 24px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  #drop-overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* Main Container */
+  .player-container {
+    background: var(--surface);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+    padding: var(--pad);
+    width: 100%;
+    max-width: 460px; /* Constrained width per design */
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    box-shadow: 0 32px 64px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+    z-index: 10;
+  }
+
+  /* 1. Visualizer */
+  .visualizer-wrapper {
+    width: 100%;
+    height: 80px;
+    background: rgba(0, 0, 0, 0.4);
+    border-radius: var(--r-control);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    position: relative;
+    box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
+  }
+  #viz-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* 2. Info Track */
+  .header {
+    text-align: center;
+    width: 100%;
+    min-width: 0; /* Fix Overflow */
+  }
+  .label {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 6px;
+  }
+  .track-title {
+    font-family: var(--font-serif);
+    font-size: 32px;
+    font-weight: 400;
+    color: var(--text-primary);
+    line-height: 1.1;
+    
+    /* Fix Overflow: No UI leaking */
+    display: block;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 3. Seek & Time */
+  .time-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+  }
+  
+  input[type="range"].seek-bar {
+    -webkit-appearance: none;
+    width: 100%;
+    background: transparent;
+    height: 16px; 
+    cursor: pointer;
+    display: block;
+  }
+  input[type="range"].seek-bar:focus { outline: none; }
+  input[type="range"].seek-bar::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+  }
+  input[type="range"].seek-bar::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 12px;
+    width: 12px;
+    border-radius: 50%;
+    background: var(--primary);
+    margin-top: -4.5px;
+    transition: transform 0.2s;
+    box-shadow: 0 0 10px rgba(201, 244, 107, 0.4);
+  }
+  input[type="range"].seek-bar::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+  /* 4. Controls */
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+  }
+  .controls-center {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  button {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s ease;
+    border-radius: var(--r-control);
+  }
+  
+  .btn-icon { 
+    width: 40px; height: 40px; font-size: 14px; border-radius: var(--r-pill); 
+    border: 1px solid var(--border);
+  }
+  .btn-icon:hover { background: var(--surface-hover); border-color: var(--text-secondary); }
+  .btn-icon:active { transform: scale(0.95); }
+
+  .btn-play {
+    width: 56px; height: 56px;
+    background: var(--primary); color: var(--secondary);
+    border: 1px solid var(--primary); font-size: 20px; border-radius: var(--r-pill);
+    box-shadow: 0 0 20px rgba(201, 244, 107, 0.2);
+  }
+  .btn-play:hover { background: #d7ff7a; border-color: #d7ff7a; box-shadow: 0 0 25px rgba(201, 244, 107, 0.4); transform: scale(1.05); }
+  .btn-play:active { transform: scale(0.95); }
+
+  .btn-text { padding: 6px 12px; font-size: 10px; font-weight: 600; letter-spacing: 1px; border: 1px solid var(--border); }
+  .btn-text:hover { background: var(--surface-hover); }
+
+  /* 5. EQUALIZER Section */
+  .eq-section {
+    border: 1px solid var(--border);
+    border-radius: var(--r-card);
+    padding: 16px;
+    background: rgba(0,0,0,0.2);
+  }
+  .section-title {
+    font-size: 10px;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .eq-bands {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    height: 110px;
+    gap: 2px;
+  }
+  .eq-band {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    height: 100%;
+  }
+  .eq-slider {
+    -webkit-appearance: slider-vertical; /* MUST use vertical slider */
+    width: 20px;
+    height: 100%;
+    margin-bottom: 8px;
+    background: transparent;
+    outline: none;
+    cursor: pointer;
+  }
+  .eq-slider::-webkit-slider-runnable-track { 
+    width: 4px; 
+    background: var(--border); 
+    border-radius: 2px; 
+  }
+  .eq-slider::-webkit-slider-thumb { 
+    -webkit-appearance: none; 
+    height: 16px; 
+    width: 16px; 
+    border-radius: 50%;
+    background: var(--primary); 
+    margin-left: -6px; 
+    box-shadow: 0 0 8px rgba(201, 244, 107, 0.4);
+  }
+  .eq-label { font-size: 9px; color: var(--text-secondary); }
+
+  /* 6. PLAYLIST Section */
+  .playlist-container {
+    border-top: 1px solid var(--border);
+    padding-top: var(--gap);
+    display: flex;
+    flex-direction: column;
+  }
+  .playlist-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .playlist {
+    list-style: none;
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 4px;
+  }
+  
+  .playlist::-webkit-scrollbar { width: 4px; }
+  .playlist::-webkit-scrollbar-track { background: transparent; }
+  .playlist::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  
+  .playlist li {
+    padding: 10px 12px;
+    border-radius: var(--r-control);
+    background: transparent;
+    border: 1px solid transparent;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: all 0.2s;
+    gap: 12px;
+  }
+  .playlist li:hover {
+    background: var(--surface-hover);
+    border-color: var(--border);
+  }
+  .playlist li.active {
+    background: rgba(201, 244, 107, 0.08);
+    border-color: rgba(201, 244, 107, 0.3);
+  }
+  
+  /* Fix Overflow in Playlist Item */
+  .track-name {
+    flex: 1; 
+    min-width: 0; 
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-family: var(--font-serif);
+    font-size: 16px;
+    color: var(--text-primary);
+  }
+  .playlist li.active .track-name {
+    color: var(--primary);
+  }
+  .track-dur {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-secondary);
+    flex-shrink: 0; 
+  }
+  .playlist li.active .track-dur {
+    color: var(--primary);
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 24px 0;
+    color: var(--text-secondary);
+    font-size: 11px;
+    border: 1px dashed var(--border);
+    border-radius: var(--r-control);
+    line-height: 1.6;
+  }
+
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+
+<!-- Atmospheric Background Effect -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- Drag & Drop Overlay -->
+<div id="drop-overlay">Drop Music Files Here</div>
+
+<div class="player-container">
+  
+  <!-- 1. Visualizer -->
+  <div class="visualizer-wrapper">
+    <canvas id="viz-canvas"></canvas>
+  </div>
+
+  <!-- 2. Header / Info Track -->
+  <div class="header">
+    <div class="label">PeakPath Player</div>
+    <div class="track-title" id="track-title">No Track Selected</div>
+  </div>
+
+  <!-- 3. Seek & Time -->
+  <div>
+    <div class="time-info">
+      <span id="current-time">00:00</span>
+      <span id="total-time">00:00</span>
+    </div>
+    <input type="range" class="seek-bar" id="seek-bar" min="0" max="1000" value="0" aria-label="Seek track">
+  </div>
+
+  <!-- 4. Controls -->
+  <div class="controls">
+    <button class="btn-icon" id="btn-shuffle" style="opacity: 0.4;" title="Toggle Shuffle">SH</button>
+    <div class="controls-center">
+      <button class="btn-icon" id="btn-prev" aria-label="Previous">⏮</button>
+      <button class="btn-play" id="btn-play" aria-label="Play/Pause">▶</button>
+      <button class="btn-icon" id="btn-next" aria-label="Next">⏭</button>
+    </div>
+    <button class="btn-icon" id="btn-repeat" style="opacity: 0.4;" title="Toggle Repeat">RP</button>
+  </div>
+
+  <!-- 5. EQUALIZER -->
+  <div class="eq-section">
+    <div class="section-title">
+      <span>10-Band Equalizer</span>
+      <button id="btn-eq-toggle" class="btn-text" style="color: var(--primary); border-color: var(--primary);">EQ: ON</button>
+    </div>
+    <div class="eq-bands" id="eq-bands-container">
+      <!-- Generated via JS -->
+    </div>
+  </div>
+
+  <!-- 6. PLAYLIST -->
+  <div class="playlist-container">
+    <div class="playlist-header">
+      <div class="section-title" style="margin-bottom: 0;">
+        <span>UP NEXT</span>
+        <span id="track-count" style="margin-left: 8px;">0 Tracks</span>
+      </div>
+      <button class="btn-text" id="btn-add">ADD MUSIC</button>
+      <input type="file" id="file-input" accept="audio/*" multiple>
+    </div>
+    <ul class="playlist" id="playlist">
+      <div class="empty-state">
+        Your queue is empty.<br>Drag & drop or click "ADD MUSIC".
+      </div>
+    </ul>
+  </div>
+
+</div>
+
+<script>
+/**
+ * UI & Core Logic Initialization
+ */
+const $ = id => document.getElementById(id);
+const audio = new Audio();
+audio.preload = "metadata";
+
+// Elements
+const trackTitle = $('track-title');
+const currentTimeEl = $('current-time');
+const totalTimeEl = $('total-time');
+const seekBar = $('seek-bar');
+const btnPlay = $('btn-play');
+const btnPrev = $('btn-prev');
+const btnNext = $('btn-next');
+const btnShuffle = $('btn-shuffle');
+const btnRepeat = $('btn-repeat');
+const btnAdd = $('btn-add');
+const btnEqToggle = $('btn-eq-toggle');
+const fileInput = $('file-input');
+const playlistEl = $('playlist');
+const trackCount = $('track-count');
+const eqContainer = $('eq-bands-container');
+const dropOverlay = $('drop-overlay');
+
+// State
+let playlist = [];
+let currentIndex = -1;
+let isSeeking = false;
+let isShuffle = false;
+let isRepeat = false;
+let audioCtx, analyser, sourceNode;
+
+// Equalizer State
+const FREQS = [60, 170, 310, 600, 1000, 3000, 6000, 12000, 14000, 16000];
+const LABELS = ['60', '170', '310', '600', '1K', '3K', '6K', '12K', '14K', '16K'];
+let filters = [];
+let eqGains = new Array(10).fill(0); // Default 0 dB
+let eqEnabled = true;
+
+// Bass Reactivity State
+let bassLevel = 0; // Normalized 0-1
+
+/**
+ * Initialize 10-Band UI
+ */
+function buildEQ() {
+  FREQS.forEach((freq, i) => {
+    const bandDiv = document.createElement('div');
+    bandDiv.className = 'eq-band';
+    
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.className = 'eq-slider';
+    slider.min = -12;
+    slider.max = 12;
+    slider.step = 0.5;
+    slider.value = eqGains[i];
+    slider.setAttribute('aria-label', `EQ ${LABELS[i]} Hz`);
+    slider.orient = "vertical"; 
+    
+    const label = document.createElement('span');
+    label.className = 'eq-label';
+    label.textContent = LABELS[i];
+    
+    slider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      eqGains[i] = val;
+      if (filters[i] && eqEnabled) {
+        filters[i].gain.value = val;
+      }
+    });
+
+    bandDiv.appendChild(slider);
+    bandDiv.appendChild(label);
+    eqContainer.appendChild(bandDiv);
+  });
+}
+buildEQ();
+
+btnEqToggle.onclick = () => {
+  eqEnabled = !eqEnabled;
+  btnEqToggle.textContent = `EQ: ${eqEnabled ? 'ON' : 'OFF'}`;
+  btnEqToggle.style.color = eqEnabled ? 'var(--primary)' : 'var(--text-secondary)';
+  btnEqToggle.style.borderColor = eqEnabled ? 'var(--primary)' : 'var(--border)';
+  
+  FREQS.forEach((freq, i) => {
+    if(filters[i]) {
+      filters[i].gain.value = eqEnabled ? eqGains[i] : 0;
+    }
+  });
+};
+
+/**
+ * Format Time (seconds to mm:ss)
+ */
+function formatTime(sec) {
+  if (isNaN(sec) || !isFinite(sec)) return "00:00";
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Web Audio API (Visualizer & EQ Setup)
+ */
+function initAudio() {
+  if (audioCtx) return;
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return;
+  
+  audioCtx = new AudioContext();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.smoothingTimeConstant = 0.8;
+  
+  sourceNode = audioCtx.createMediaElementSource(audio);
+  let currentNode = sourceNode;
+  
+  // Chain 10 BiquadFilters
+  FREQS.forEach((freq, i) => {
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'peaking';
+    filter.frequency.value = freq;
+    filter.Q.value = 1.2; 
+    filter.gain.value = eqEnabled ? eqGains[i] : 0; 
+    
+    currentNode.connect(filter);
+    currentNode = filter;
+    filters.push(filter);
+  });
+  
+  currentNode.connect(analyser);
+  analyser.connect(audioCtx.destination);
+}
+
+/**
+ * Playlist UI Update
+ */
+function renderPlaylist() {
+  playlistEl.innerHTML = "";
+  if (playlist.length === 0) {
+    playlistEl.innerHTML = `<div class="empty-state">Your queue is empty.<br>Drag & drop or click "ADD MUSIC".</div>`;
+    trackCount.textContent = "0 Tracks";
+    return;
+  }
+  
+  playlist.forEach((track, i) => {
+    const li = document.createElement("li");
+    if (i === currentIndex) li.classList.add("active");
+    
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "track-name";
+    nameSpan.textContent = track.name;
+    nameSpan.title = track.name;
+    
+    const durSpan = document.createElement("span");
+    durSpan.className = "track-dur";
+    durSpan.textContent = formatTime(track.duration);
+    
+    li.appendChild(nameSpan);
+    li.appendChild(durSpan);
+    
+    li.onclick = () => playTrack(i);
+    playlistEl.appendChild(li);
+  });
+  
+  trackCount.textContent = `${playlist.length} Track${playlist.length > 1 ? 's' : ''}`;
+}
+
+/**
+ * Load & Play Track
+ */
+async function playTrack(index) {
+  if (index < 0 || index >= playlist.length) return;
+  
+  initAudio();
+  if (audioCtx && audioCtx.state === "suspended") {
+    await audioCtx.resume();
+  }
+
+  currentIndex = index;
+  const track = playlist[index];
+  
+  audio.src = track.url;
+  trackTitle.textContent = track.name;
+  trackTitle.title = track.name;
+  
+  try {
+    await audio.play();
+  } catch (err) {
+    console.error("Playback failed:", err);
+  }
+  
+  renderPlaylist();
+  updatePlayButton();
+}
+
+function updatePlayButton() {
+  btnPlay.textContent = audio.paused ? "▶" : "⏸";
+}
+
+/**
+ * Controls Actions
+ */
+btnPlay.onclick = async () => {
+  if (playlist.length === 0) return;
+  if (currentIndex === -1) {
+    await playTrack(0);
+    return;
+  }
+  
+  if (audio.paused) {
+    if (audioCtx && audioCtx.state === "suspended") await audioCtx.resume();
+    audio.play();
+  } else {
+    audio.pause();
+  }
+};
+
+btnPrev.onclick = () => {
+  if (audio.currentTime > 3) {
+    audio.currentTime = 0;
+  } else {
+    let nextIdx = currentIndex - 1;
+    if (nextIdx < 0) nextIdx = playlist.length - 1;
+    playTrack(nextIdx);
+  }
+};
+
+function playNextLogic() {
+  if (playlist.length === 0) return;
+  let nextIdx = currentIndex + 1;
+  
+  if (isShuffle && playlist.length > 1) {
+    do {
+      nextIdx = Math.floor(Math.random() * playlist.length);
+    } while (nextIdx === currentIndex);
+  } else if (nextIdx >= playlist.length) {
+    nextIdx = 0;
+  }
+  
+  playTrack(nextIdx);
+}
+
+btnNext.onclick = playNextLogic;
+
+audio.onended = () => {
+  if (isRepeat) {
+    audio.currentTime = 0;
+    audio.play();
+  } else {
+    playNextLogic();
+  }
+};
+
+btnShuffle.onclick = () => {
+  isShuffle = !isShuffle;
+  btnShuffle.style.opacity = isShuffle ? "1" : "0.4";
+  btnShuffle.style.borderColor = isShuffle ? "var(--primary)" : "var(--border)";
+  btnShuffle.style.color = isShuffle ? "var(--primary)" : "var(--text-primary)";
+};
+
+btnRepeat.onclick = () => {
+  isRepeat = !isRepeat;
+  btnRepeat.style.opacity = isRepeat ? "1" : "0.4";
+  btnRepeat.style.borderColor = isRepeat ? "var(--primary)" : "var(--border)";
+  btnRepeat.style.color = isRepeat ? "var(--primary)" : "var(--text-primary)";
+};
+
+audio.onplay = updatePlayButton;
+audio.onpause = updatePlayButton;
+
+/**
+ * Time & Seek Updates
+ */
+audio.ontimeupdate = () => {
+  const c = audio.currentTime;
+  const d = audio.duration;
+  
+  currentTimeEl.textContent = formatTime(c);
+  if (!isNaN(d)) totalTimeEl.textContent = formatTime(d);
+  
+  if (!isSeeking && d > 0) {
+    seekBar.value = (c / d) * 1000;
+  }
+};
+
+seekBar.oninput = () => { isSeeking = true; };
+
+seekBar.onchange = () => {
+  if (audio.duration) {
+    audio.currentTime = (seekBar.value / 1000) * audio.duration;
+  }
+  isSeeking = false;
+};
+
+/**
+ * File Handling & Drag/Drop
+ */
+function addFiles(files) {
+  const newTracks = Array.from(files).filter(f => 
+    f.type.startsWith("audio/") || /\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(f.name)
+  );
+
+  let processed = 0;
+  if(newTracks.length === 0) return;
+  
+  newTracks.forEach(f => {
+    const track = {
+      name: f.name.replace(/\.[^/.]+$/, ""),
+      url: URL.createObjectURL(f),
+      duration: NaN,
+      file: f
+    };
+    
+    // Quick metadata grab
+    const tempAudio = new Audio(track.url);
+    tempAudio.onloadedmetadata = () => {
+      track.duration = tempAudio.duration;
+      processed++;
+      if (processed === newTracks.length) renderPlaylist();
+    };
+    tempAudio.onerror = () => {
+      processed++;
+      if (processed === newTracks.length) renderPlaylist();
+    }
+    
+    playlist.push(track);
+  });
+
+  renderPlaylist();
+  
+  if (currentIndex === -1 && playlist.length > 0) {
+    trackTitle.textContent = playlist[0].name;
+    trackTitle.title = playlist[0].name;
+  }
+}
+
+btnAdd.onclick = () => fileInput.click();
+fileInput.onchange = (e) => {
+  if (e.target.files.length > 0) addFiles(e.target.files);
+  e.target.value = "";
+};
+
+// Drag and Drop Logic
+let dragCounter = 0;
+window.addEventListener('dragenter', (e) => {
+  e.preventDefault();
+  dragCounter++;
+  dropOverlay.classList.add('active');
+});
+window.addEventListener('dragleave', (e) => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter === 0) dropOverlay.classList.remove('active');
+});
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragCounter = 0;
+  dropOverlay.classList.remove('active');
+  if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+    addFiles(e.dataTransfer.files);
+  }
+});
+
+/**
+ * Audio Visualizer Canvas (Spectrum & Bass Detection)
+ */
+const vizCanvas = $('viz-canvas');
+const vizCtx = vizCanvas.getContext('2d');
+
+function resizeViz() {
+  vizCanvas.width = vizCanvas.parentElement.clientWidth;
+  vizCanvas.height = vizCanvas.parentElement.clientHeight;
+}
+window.addEventListener('resize', resizeViz);
+resizeViz();
+
+function drawVisualizer() {
+  requestAnimationFrame(drawVisualizer);
+  
+  const w = vizCanvas.width;
+  const h = vizCanvas.height;
+  
+  vizCtx.clearRect(0, 0, w, h);
+  
+  if (!analyser || audio.paused) {
+    vizCtx.fillStyle = '#27272A'; 
+    vizCtx.fillRect(0, h - 2, w, 2);
+    bassLevel *= 0.9; // decay bass
+    return;
+  }
+  
+  const bufferLength = analyser.frequencyBinCount; // 128
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteFrequencyData(dataArray);
+  
+  // Calculate Bass Energy (first few bins) for the atmospheric background
+  let bassSum = 0;
+  for (let i = 0; i < 4; i++) {
+    bassSum += dataArray[i];
+  }
+  bassLevel = (bassSum / (4 * 255)); // Normalized 0-1
+  
+  const bars = 48; 
+  const barWidth = (w / bars) - 1; 
+  let x = 0;
+  
+  for (let i = 0; i < bars; i++) {
+    const dataIndex = Math.floor(i * (bufferLength / bars)); 
+    let v = dataArray[dataIndex] / 255; 
+    v = Math.pow(v, 1.2); 
+    
+    const barHeight = Math.max(2, v * (h - 4));
+    
+    vizCtx.fillStyle = '#C9F46B';
+    vizCtx.fillRect(x, h - barHeight, barWidth, barHeight);
+    
+    x += barWidth + 1;
+  }
+}
+drawVisualizer();
+
+/**
+ * Background Atmospheric Animation (Audio Reactive)
+ */
+const bgCanvas = $('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+let particles = [];
+
+function initBg() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+  
+  particles = [];
+  const numParticles = 12; 
+  
+  for (let i = 0; i < numParticles; i++) {
+    particles.push({
+      x: Math.random() * bgCanvas.width,
+      y: Math.random() * bgCanvas.height,
+      baseRadius: Math.random() * 250 + 150, 
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: (Math.random() - 0.5) * 0.5,
+      color: 'rgba(201, 244, 107, 0.04)'
+    });
+  }
+}
+
+window.addEventListener('resize', initBg);
+initBg();
+
+function animateBg() {
+  requestAnimationFrame(animateBg);
+  
+  bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+  
+  // Fill background
+  bgCtx.fillStyle = '#03110E';
+  bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
+  
+  bgCtx.globalCompositeOperation = 'screen';
+  
+  // Smooth bass transition
+  const smoothedBass = Math.pow(bassLevel, 1.5);
+  
+  particles.forEach(p => {
+    // React to bass
+    const currentRadius = p.baseRadius + (smoothedBass * 200);
+    const speedMultiplier = 1 + (smoothedBass * 3);
+    
+    p.x += p.vx * speedMultiplier;
+    p.y += p.vy * speedMultiplier;
+    
+    // Bounds wrap
+    if (p.x - currentRadius > bgCanvas.width) p.x = -currentRadius;
+    if (p.x + currentRadius < 0) p.x = bgCanvas.width + currentRadius;
+    if (p.y - currentRadius > bgCanvas.height) p.y = -currentRadius;
+    if (p.y + currentRadius < 0) p.y = bgCanvas.height + currentRadius;
+    
+    const gradient = bgCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, currentRadius);
+    gradient.addColorStop(0, p.color);
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    
+    bgCtx.beginPath();
+    bgCtx.arc(p.x, p.y, currentRadius, 0, Math.PI * 2);
+    bgCtx.fillStyle = gradient;
+    bgCtx.fill();
+  });
+  
+  bgCtx.globalCompositeOperation = 'source-over';
+}
+animateBg();
+
+// Initial Setup
+renderPlaylist();
+
+</script>
+</body>
+</html>
