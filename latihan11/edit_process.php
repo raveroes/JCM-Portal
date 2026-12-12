@@ -2,8 +2,8 @@
 include 'db.php';
 
 $id          = (int)($_POST['id'] ?? 0);
-$title       = $_POST['title'] ?? '';
-$description = $_POST['description'] ?? '';
+$title       = trim($_POST['title'] ?? '');
+$description = trim($_POST['description'] ?? '');
 
 $stmt = $pdo->prepare("SELECT * FROM multimedia WHERE id = :id");
 $stmt->execute([':id' => $id]);
@@ -11,9 +11,8 @@ $data = $stmt->fetch();
 
 $oldFile = $data['file_path'] ?? '';
 
-$isSuccess     = false;
-$statusTitle   = "";
-$statusMessage = "";
+$statusTitle   = "Gagal mengupdate data.";
+$statusMessage = "Data tidak ditemukan.";
 $hasNewFile    = !empty($_FILES["file"]["name"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK;
 
 try {
@@ -35,9 +34,8 @@ try {
                 ':file_type'   => $fileType,
                 ':id'          => $id,
             ]);
-            $isSuccess     = true;
-            $statusTitle   = "Data berhasil diupdate.";
-            $statusMessage = "Perubahan metadata dan penggantian berkas baru telah disimpan.";
+            header("Location: list.php?t=" . time());
+            exit;
         } else {
             $statusTitle   = "Gagal mengupload file baru.";
             $statusMessage = htmlspecialchars($uploadResult['error']);
@@ -49,9 +47,8 @@ try {
             ':description' => $description,
             ':id'          => $id,
         ]);
-        $isSuccess     = true;
-        $statusTitle   = "Data berhasil diupdate.";
-        $statusMessage = "Perubahan metadata telah disimpan.";
+        header("Location: list.php?t=" . time());
+        exit;
     }
 } catch (PDOException $e) {
     $statusTitle   = "Gagal mengupdate data.";
@@ -79,20 +76,13 @@ try {
         }
         .font-mono-display { font-family: 'IBM Plex Mono', monospace; }
         .font-serif-body { font-family: 'Instrument Serif', Georgia, serif; }
-        @keyframes fadeSlideUp {
-            from { opacity: 0; transform: translateY(16px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .reveal { animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
     </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-6 relative selection:bg-[#C9F46B] selection:text-black">
-    <div class="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_top_left,rgba(201,244,107,0.12),transparent_45%),radial-gradient(circle_at_bottom_right,rgba(167,255,208,0.10),transparent_45%)]"></div>
-
-    <div class="relative z-10 w-full max-w-lg reveal">
+    <div class="relative z-10 w-full max-w-lg">
         <div class="bg-[#F6F0DD] text-[#03110E] rounded-[16px] p-[24px] sm:p-8 border border-[#C9F46B]/30 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-            <span class="inline-block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full <?php echo $isSuccess ? 'bg-[#03110E] text-[#A7FFD0]' : 'bg-red-950 text-red-200'; ?> mb-4">
-                <?php echo $isSuccess ? 'UPDATE // RECORD #' . htmlspecialchars((string)$id) : 'UPDATE // FAILED'; ?>
+            <span class="inline-block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full bg-red-950 text-red-200 mb-4">
+                UPDATE // FAILED
             </span>
 
             <h2 class="font-mono-display text-2xl sm:text-3xl font-medium text-[#03110E] leading-tight mb-3">

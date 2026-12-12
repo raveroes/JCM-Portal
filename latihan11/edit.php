@@ -59,7 +59,7 @@ if (!$data) {
                 Perbarui informasi metadata atau unggah berkas baru untuk menggantikan file lama.
             </p>
 
-            <form action="edit_process.php" method="post" enctype="multipart/form-data" class="space-y-5">
+            <form id="edit-form" action="edit_process.php" method="post" enctype="multipart/form-data" class="space-y-5">
                 <input type="hidden" name="id" value="<?php echo (int)$data['id']; ?>">
 
                 <div>
@@ -96,7 +96,7 @@ if (!$data) {
                 </div>
 
                 <div class="pt-2">
-                    <button type="submit"
+                    <button id="edit-btn" type="submit"
                         class="w-full py-3.5 px-6 bg-[#C9F46B] hover:bg-[#A7FFD0] text-[#000000] border border-[#03110E] font-mono-display text-[12px] font-semibold leading-[1.2] uppercase rounded-full shadow-sm transition cursor-pointer">
                         UPDATE DATA
                     </button>
@@ -104,5 +104,24 @@ if (!$data) {
             </form>
         </div>
     </div>
+
+    <script>
+        (function () {
+            const form = document.getElementById('edit-form');
+            const btn = document.getElementById('edit-btn');
+            let isSubmitting = false;
+
+            form.addEventListener('submit', function (e) {
+                if (isSubmitting) {
+                    e.preventDefault();
+                    return;
+                }
+                isSubmitting = true;
+                btn.disabled = true;
+                btn.textContent = 'MENYIMPAN PERUBAHAN...';
+                btn.classList.add('opacity-60', 'cursor-not-allowed');
+            });
+        })();
+    </script>
 </body>
 </html>

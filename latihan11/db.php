@@ -1,4 +1,10 @@
 <?php
+if (!headers_sent()) {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    header('Expires: 0');
+}
+
 function getEnvVar($key, $default = '') {
     $val = getenv($key);
     if ($val !== false && $val !== '') return $val;
@@ -24,6 +30,25 @@ try {
     die("Koneksi database gagal: " . htmlspecialchars($e->getMessage()));
 }
 
+function detectMimeType($fileName, $fallbackMime = '') {
+    $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+    $map = [
+        'jpg'  => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png'  => 'image/png',
+        'gif'  => 'image/gif',
+        'webp' => 'image/webp',
+        'avif' => 'image/avif',
+        'mp4'  => 'video/mp4',
+        'webm' => 'video/webm',
+        'mp3'  => 'audio/mpeg',
+        'wav'  => 'audio/wav',
+        'pdf'  => 'application/pdf',
+    ];
+    if (isset($map[$ext])) return $map[$ext];
+    return !empty($fallbackMime) ? $fallbackMime : 'application/octet-stream';
+}
+
 function uploadToSupabase($tmpFilePath, $originalFileName, $mimeType) {
     $supabaseUrl = rtrim(getEnvVar('SUPABASE_URL'), '/');
     $secretKey   = getEnvVar('SUPABASE_SECRET_KEY');
@@ -36,6 +61,7 @@ function uploadToSupabase($tmpFilePath, $originalFileName, $mimeType) {
     $safeName        = preg_replace('/[^a-zA-Z0-9._-]/', '_', basename($originalFileName));
     $storageFileName = time() . '_' . $safeName;
     $uploadUrl       = $supabaseUrl . '/storage/v1/object/' . $bucket . '/' . rawurlencode($storageFileName);
+    $resolvedMime    = detectMimeType($originalFileName, $mimeType);
 
     $fileData = file_get_contents($tmpFilePath);
     if ($fileData === false) {
@@ -44,7 +70,7 @@ function uploadToSupabase($tmpFilePath, $originalFileName, $mimeType) {
 
     $headers = [
         'apikey: ' . $secretKey,
-        'Content-Type: ' . (!empty($mimeType) ? $mimeType : 'application/octet-stream'),
+        'Content-Type: ' . $resolvedMime,
         'x-upsert: true',
     ];
     if (strpos($secretKey, 'eyJ') === 0) {
@@ -56,6 +82,7 @@ function uploadToSupabase($tmpFilePath, $originalFileName, $mimeType) {
     curl_setopt($ch, CURLOPT_POSTFIELDS, $fileData);
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_USERAGENT, 'PHP-Vercel-Backend/1.0');
+    curl_setopt($ch, CURLOPT_TIMEOUT, 30);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 
     $response = curl_exec($ch);
@@ -96,6 +123,7 @@ function deleteFromSupabase($fileUrl) {
     curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'DELETE');
     curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
     curl_setopt($ch, CURLOPT_USERAGENT, 'PHP-Vercel-Backend/1.0');
+    curl_setopt($ch, CURLOPT_TIMEOUT, 20);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_exec($ch);
     $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);

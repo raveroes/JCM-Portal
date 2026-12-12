@@ -46,7 +46,7 @@
                 Upload File Multimedia
             </h2>
             <p class="font-serif-body text-lg text-[#03110E]/80 mb-6">
-                Lengkapi judul, deskripsi, dan pilih berkas multimedia dari perangkat Anda.
+                Lengkapi judul, deskripsi, dan pilih berkas multimedia dari perangkat Anda (maks. 4,5 MB).
             </p>
 
             <form id="upload-form" action="upload_process.php" method="post" enctype="multipart/form-data" class="space-y-5">
@@ -70,7 +70,7 @@
                     <label class="block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase text-[#03110E] mb-2">
                         Pilih File
                     </label>
-                    <input type="file" name="file" required
+                    <input id="file-input" type="file" name="file" required
                         class="w-full text-sm font-mono-display text-[#03110E] bg-white/80 border border-[#03110E]/25 rounded-[8px] p-2 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:font-mono-display file:text-[12px] file:font-semibold file:bg-[#03110E] file:text-[#C9F46B] hover:file:bg-[#03110E]/85 cursor-pointer">
                 </div>
 
@@ -85,12 +85,35 @@
     </div>
 
     <script>
-        document.getElementById('upload-form').addEventListener('submit', function () {
+        (function () {
+            const form = document.getElementById('upload-form');
             const btn = document.getElementById('submit-btn');
-            btn.disabled = true;
-            btn.textContent = 'MENGUPLOAD FILE...';
-            btn.classList.add('opacity-60', 'cursor-not-allowed');
-        });
+            const fileInput = document.getElementById('file-input');
+            let isSubmitting = false;
+
+            form.addEventListener('submit', function (e) {
+                if (isSubmitting) {
+                    e.preventDefault();
+                    return;
+                }
+                if (fileInput.files.length > 0 && fileInput.files[0].size > 4.5 * 1024 * 1024) {
+                    e.preventDefault();
+                    alert('Ukuran file melebihi batas maksimal 4,5 MB di Vercel.');
+                    return;
+                }
+                isSubmitting = true;
+                btn.disabled = true;
+                btn.textContent = 'MENGUPLOAD FILE...';
+                btn.classList.add('opacity-60', 'cursor-not-allowed');
+            });
+
+            window.addEventListener('pageshow', function () {
+                isSubmitting = false;
+                btn.disabled = false;
+                btn.textContent = 'UPLOAD FILE';
+                btn.classList.remove('opacity-60', 'cursor-not-allowed');
+            });
+        })();
     </script>
 </body>
 </html>

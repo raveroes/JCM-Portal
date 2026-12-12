@@ -1,8 +1,8 @@
 <?php
 include 'db.php';
 
-$title       = $_POST['title'] ?? '';
-$description = $_POST['description'] ?? '';
+$title       = trim($_POST['title'] ?? '');
+$description = trim($_POST['description'] ?? '');
 
 $statusTitle   = "Gagal mengupload file.";
 $statusMessage = "Berkas tidak ditemukan atau ukuran file melebihi batas server (maksimal 4,5 MB).";
@@ -11,6 +11,18 @@ if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
     $fileName = basename($_FILES["file"]["name"]);
     $fileType = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
     $mimeType = $_FILES["file"]["type"] ?? 'application/octet-stream';
+
+    // Cegah duplikasi jika request identik terkirim ganda dalam 10 detik terakhir
+    $dupStmt = $pdo->prepare("SELECT id FROM multimedia WHERE title = :title AND COALESCE(description, '') = :description AND file_type = :file_type AND uploaded_at > NOW() - INTERVAL '10 seconds' LIMIT 1");
+    $dupStmt->execute([
+        ':title'       => $title,
+        ':description' => $description,
+        ':file_type'   => $fileType,
+    ]);
+    if ($dupStmt->fetch()) {
+        header("Location: list.php?t=" . time());
+        exit;
+    }
 
     $uploadResult = uploadToSupabase($_FILES["file"]["tmp_name"], $fileName, $mimeType);
 
@@ -24,7 +36,7 @@ if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
                 ':file_path'   => $publicUrl,
                 ':file_type'   => $fileType,
             ]);
-            header("Location: list.php");
+            header("Location: list.php?t=" . time());
             exit;
         } catch (PDOException $e) {
             $statusTitle   = "Database Error";

@@ -15,6 +15,6 @@ if ($id > 0) {
     }
 }
 
-header("Location: list.php");
+header("Location: list.php?t=" . time());
 exit;
 ?>

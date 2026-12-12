@@ -1,6 +1,6 @@
 <?php
 include 'db.php';
-$stmt = $pdo->query("SELECT * FROM multimedia ORDER BY uploaded_at DESC");
+$stmt = $pdo->query("SELECT * FROM multimedia ORDER BY uploaded_at DESC, id DESC");
 $rows = $stmt->fetchAll();
 ?>
 
