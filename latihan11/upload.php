@@ -49,7 +49,7 @@
                 Lengkapi judul, deskripsi, dan pilih berkas multimedia dari perangkat Anda.
             </p>
 
-            <form action="upload_process.php" method="post" enctype="multipart/form-data" class="space-y-5">
+            <form id="upload-form" action="upload_process.php" method="post" enctype="multipart/form-data" class="space-y-5">
                 <div>
                     <label class="block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase text-[#03110E] mb-2">
                         Judul
@@ -75,7 +75,7 @@
                 </div>
 
                 <div class="pt-2">
-                    <button type="submit"
+                    <button id="submit-btn" type="submit"
                         class="w-full py-3.5 px-6 bg-[#C9F46B] hover:bg-[#A7FFD0] text-[#000000] border border-[#03110E] font-mono-display text-[12px] font-semibold leading-[1.2] uppercase rounded-full shadow-sm transition cursor-pointer">
                         UPLOAD FILE
                     </button>
@@ -83,5 +83,14 @@
             </form>
         </div>
     </div>
+
+    <script>
+        document.getElementById('upload-form').addEventListener('submit', function () {
+            const btn = document.getElementById('submit-btn');
+            btn.disabled = true;
+            btn.textContent = 'MENGUPLOAD FILE...';
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+        });
+    </script>
 </body>
 </html>

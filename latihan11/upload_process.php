@@ -4,9 +4,8 @@ include 'db.php';
 $title       = $_POST['title'] ?? '';
 $description = $_POST['description'] ?? '';
 
-$isSuccess     = false;
-$statusTitle   = "";
-$statusMessage = "";
+$statusTitle   = "Gagal mengupload file.";
+$statusMessage = "Berkas tidak ditemukan atau ukuran file melebihi batas server (maksimal 4,5 MB).";
 
 if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
     $fileName = basename($_FILES["file"]["name"]);
@@ -25,9 +24,8 @@ if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
                 ':file_path'   => $publicUrl,
                 ':file_type'   => $fileType,
             ]);
-            $isSuccess     = true;
-            $statusTitle   = "File berhasil diupload.";
-            $statusMessage = "Berkas \"" . htmlspecialchars($title) . "\" telah disimpan ke Supabase Storage dan dicatat di database.";
+            header("Location: list.php");
+            exit;
         } catch (PDOException $e) {
             $statusTitle   = "Database Error";
             $statusMessage = "Error: " . htmlspecialchars($e->getMessage());
@@ -36,9 +34,6 @@ if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
         $statusTitle   = "Gagal mengupload ke Storage.";
         $statusMessage = htmlspecialchars($uploadResult['error']);
     }
-} else {
-    $statusTitle   = "Gagal mengupload file.";
-    $statusMessage = "Berkas tidak ditemukan atau ukuran file melebihi batas server.";
 }
 ?>
 
@@ -62,20 +57,13 @@ if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
         }
         .font-mono-display { font-family: 'IBM Plex Mono', monospace; }
         .font-serif-body { font-family: 'Instrument Serif', Georgia, serif; }
-        @keyframes fadeSlideUp {
-            from { opacity: 0; transform: translateY(16px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .reveal { animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
     </style>
 </head>
 <body class="min-h-screen flex items-center justify-center p-6 relative selection:bg-[#C9F46B] selection:text-black">
-    <div class="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_top_right,rgba(167,255,208,0.12),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(201,244,107,0.10),transparent_45%)]"></div>
-
-    <div class="relative z-10 w-full max-w-lg reveal">
+    <div class="relative z-10 w-full max-w-lg">
         <div class="bg-[#F6F0DD] text-[#03110E] rounded-[16px] p-[24px] sm:p-8 border border-[#C9F46B]/30 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
-            <span class="inline-block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full <?php echo $isSuccess ? 'bg-[#03110E] text-[#C9F46B]' : 'bg-red-950 text-red-200'; ?> mb-4">
-                <?php echo $isSuccess ? 'UPLOAD // SUCCESS' : 'UPLOAD // FAILED'; ?>
+            <span class="inline-block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full bg-red-950 text-red-200 mb-4">
+                UPLOAD // FAILED
             </span>
 
             <h2 class="font-mono-display text-2xl sm:text-3xl font-medium text-[#03110E] leading-tight mb-3">
@@ -93,7 +81,7 @@ if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
                 </a>
                 <a href="upload.php"
                    class="px-5 py-3.5 border border-[#03110E] text-[#03110E] hover:bg-[#03110E] hover:text-[#F6F0DD] font-mono-display text-[12px] font-semibold leading-[1.2] uppercase rounded-full transition">
-                    + UPLOAD LAGI
+                    + COBA LAGI
                 </a>
             </div>
         </div>
