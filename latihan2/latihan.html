@@ -3,96 +3,212 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Quiz Seru Interaktif</title>
-    <!-- Google Fonts & Tailwind CSS CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <title>Random AI Quiz — PeakPath</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        :root {
+            --primary: #C9F46B;
+            --secondary: #000000;
+            --accent: #A7FFD0;
+            --background: #03110E;
+            --surface: #F6F0DD;
+            --text-primary: #FFFFFF;
+            --text-secondary: #A1A1AA;
+            --border: #27272A;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            background-color: var(--background);
+            color: var(--text-primary);
+            font-family: 'Instrument Serif', Georgia, serif;
+            font-size: 16px;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        .font-mono-display {
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .font-serif-body {
+            font-family: 'Instrument Serif', Georgia, serif;
+        }
+        .peak-card {
+            background-color: var(--surface);
+            color: #03110E;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(201, 244, 107, 0.25);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+        }
+        .btn-primary-pill {
+            background-color: var(--primary);
+            color: var(--secondary);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.2;
+            border-radius: 9999px;
+            border: 1px solid #03110E;
+            transition: background-color 0.25s ease, transform 0.25s ease;
+        }
+        .btn-primary-pill:hover {
+            background-color: var(--accent);
+            transform: translateY(-1px);
+        }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(18px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .reveal {
+            animation: fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
     </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4 relative overflow-x-hidden">
+<body class="min-h-screen relative selection:bg-[#C9F46B] selection:text-black">
+    <!-- Atmospheric Dither Background -->
+    <canvas id="peakpath-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-35"></canvas>
 
-    <!-- Glowing Background Ambient Spheres -->
-    <div class="absolute -top-40 -left-40 w-96 h-96 bg-indigo-600/30 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -bottom-40 -right-40 w-96 h-96 bg-violet-600/30 rounded-full blur-3xl pointer-events-none"></div>
-
-    <div class="w-full max-w-xl bg-slate-900/80 backdrop-blur-xl border border-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 relative z-10">
-
-        <!-- Header / Judul -->
-        <div class="flex justify-between items-center mb-6 pb-4 border-b border-slate-800">
-            <div class="flex items-center gap-2">
-                <span class="p-2 bg-indigo-500/10 border border-indigo-500/20 rounded-xl text-indigo-400 text-xl">🧠</span>
-                <h1 class="text-xl font-bold bg-gradient-to-r from-indigo-400 via-violet-400 to-pink-400 bg-clip-text text-transparent">
-                    Random AI Quiz
-                </h1>
-            </div>
-            <div id="score-board" class="text-xs font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 px-3.5 py-1.5 rounded-full hidden">
-                SKOR: <span id="score" class="text-indigo-400 font-extrabold text-sm">0</span>
-            </div>
-        </div>
-
-        <!-- Tampilan Loading -->
-        <div id="loading-screen" class="text-center py-16">
-            <div class="relative inline-flex">
-                <div class="w-12 h-12 rounded-full border-4 border-indigo-500/20 border-t-indigo-500 animate-spin"></div>
-            </div>
-            <p class="mt-4 text-slate-400 text-sm font-medium tracking-wide">Sedang meracik soal dari internet...</p>
-        </div>
-
-        <!-- Area Kotak Pertanyaan -->
-        <div id="quiz-screen" class="hidden">
-            <div class="flex justify-between items-center text-xs font-semibold mb-3">
-                <span id="question-category" class="px-2.5 py-1 bg-slate-800 border border-slate-700/80 text-slate-300 rounded-lg uppercase tracking-wider">
-                    Kategori
+    <div class="relative z-10 max-w-4xl mx-auto px-6">
+        <!-- Top Navigation Bar -->
+        <header class="pt-8 pb-6 flex items-center justify-between border-b border-[#27272A]">
+            <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#C9F46B] shadow-[0_0_12px_#C9F46B]"></span>
+                <span class="font-mono-display text-[12px] font-semibold leading-[1.2] tracking-wider uppercase text-white">
+                    QUIZ // INTERACTIVE ENGINE
                 </span>
-                <span class="text-slate-400">Soal <span id="current-question-num" class="text-indigo-400 font-bold">1</span> / 10</span>
             </div>
+            <a href="index.php" class="font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-4 py-2 rounded-full border border-[#27272A] text-[#A7FFD0] hover:border-[#C9F46B] hover:text-[#C9F46B] transition">
+                &larr; NETWORK SCANNER
+            </a>
+        </header>
 
-            <h2 id="question-text" class="text-base md:text-lg font-semibold mb-6 text-slate-100 min-h-[60px] leading-relaxed">
-                Pertanyaan akan muncul di sini...
-            </h2>
-
-            <!-- Pilihan Jawaban -->
-            <div id="answer-buttons" class="grid grid-cols-1 gap-3">
-                <!-- Tombol jawaban digenerate otomatis oleh JS -->
+        <!-- Hero Section (80px vertical rhythm) -->
+        <section class="py-[80px] reveal">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#27272A] bg-[#03110E]/80 mb-6">
+                <span class="font-mono-display text-[12px] font-semibold leading-[1.2] text-[#A7FFD0] uppercase">
+                    Modul 02 // Trivia &amp; Knowledge Assessment
+                </span>
             </div>
-        </div>
+            <h1 class="font-mono-display text-4xl sm:text-5xl md:text-[64px] font-medium leading-[1.04] tracking-normal text-white max-w-3xl">
+                Random AI <span class="text-[#C9F46B]">Quiz.</span>
+            </h1>
+            <p class="font-serif-body text-xl sm:text-2xl text-[#A1A1AA] max-w-2xl mt-5 leading-relaxed">
+                Tantangan sepuluh pertanyaan acak lintas disiplin yang diambil langsung dari Open Trivia API secara real-time.
+            </p>
+        </section>
 
-        <!-- Tampilan Selesai -->
-        <div id="result-screen" class="hidden text-center py-6">
-            <div class="inline-block p-4 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl mb-4">
-                <span class="text-4xl">🎉</span>
+        <!-- Main Quiz Surface -->
+        <main class="pb-[80px]">
+            <div class="peak-card sm:p-8 reveal" style="animation-delay: 90ms;">
+                <!-- Tampilan Loading -->
+                <div id="loading-screen" class="text-center py-14">
+                    <div class="inline-block w-10 h-10 rounded-full border-[3px] border-[#03110E]/20 border-t-[#03110E] animate-spin"></div>
+                    <p class="mt-4 font-mono-display text-[12px] font-semibold uppercase tracking-wider text-[#03110E]/75">
+                        MERACIK SOAL DARI INTERNET...
+                    </p>
+                </div>
+
+                <!-- Tampilan Error -->
+                <div id="error-screen" class="hidden text-center py-12">
+                    <span class="inline-block font-mono-display text-[12px] font-semibold uppercase px-3 py-1 rounded-full bg-red-950 text-red-200 mb-3">
+                        API // CONNECTION FAILED
+                    </span>
+                    <h2 class="font-mono-display text-xl sm:text-2xl font-medium text-[#03110E] mb-2">
+                        Gagal memuat pertanyaan.
+                    </h2>
+                    <p id="error-detail" class="font-serif-body text-lg text-[#03110E]/80 max-w-md mx-auto mb-6">
+                        Terjadi gangguan jaringan atau batas permintaan API sementara.
+                    </p>
+                    <button type="button" onclick="fetchQuestions()" class="btn-primary-pill px-6 py-3 uppercase cursor-pointer">
+                        COBA LAGI &orarr;
+                    </button>
+                </div>
+
+                <!-- Area Kotak Pertanyaan -->
+                <div id="quiz-screen" class="hidden">
+                    <!-- Metadata & Score Bar -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-[#03110E]/15">
+                        <span id="question-category" class="font-mono-display text-[11px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full bg-[#03110E] text-[#A7FFD0]">
+                            KATEGORI
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono-display text-[12px] font-semibold text-[#03110E]/75">
+                                SOAL <span id="current-question-num" class="text-[#03110E]">1</span> / 10
+                            </span>
+                            <span id="score-board" class="font-mono-display text-[12px] font-semibold uppercase px-3 py-1 rounded-full bg-[#03110E] text-[#C9F46B]">
+                                SKOR: <span id="score">0</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Progress Track -->
+                    <div class="w-full h-1.5 bg-[#03110E]/15 rounded-full overflow-hidden mb-6">
+                        <div id="progress-bar" class="h-full bg-[#03110E] transition-all duration-300" style="width: 10%;"></div>
+                    </div>
+
+                    <!-- Pertanyaan -->
+                    <h2 id="question-text" class="font-mono-display text-xl sm:text-2xl font-medium text-[#03110E] leading-snug mb-6 min-h-[64px]">
+                        Pertanyaan akan muncul di sini...
+                    </h2>
+
+                    <!-- Pilihan Jawaban -->
+                    <div id="answer-buttons" class="grid grid-cols-1 gap-3">
+                        <!-- Tombol jawaban digenerate otomatis oleh JS -->
+                    </div>
+                </div>
+
+                <!-- Tampilan Selesai -->
+                <div id="result-screen" class="hidden text-center py-6">
+                    <span class="inline-block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3.5 py-1 rounded-full bg-[#03110E] text-[#A7FFD0] mb-4">
+                        SESSION // COMPLETED
+                    </span>
+                    <h2 class="font-mono-display text-2xl sm:text-3xl font-medium text-[#03110E] mb-2">
+                        Quiz Selesai.
+                    </h2>
+                    <p class="font-serif-body text-xl text-[#03110E]/80 mb-6">
+                        Terima kasih telah menyelesaikan seluruh rangkaian tantangan pertanyaan.
+                    </p>
+
+                    <div class="bg-[#03110E] text-white border border-[#27272A] p-6 rounded-[16px] mb-8 max-w-sm mx-auto">
+                        <p class="font-mono-display text-[12px] font-semibold uppercase tracking-wider text-[#A1A1AA] mb-2">
+                            SKOR AKHIR ANDA
+                        </p>
+                        <p id="final-score" class="font-mono-display text-4xl sm:text-5xl font-medium text-[#C9F46B]">
+                            0 / 10
+                        </p>
+                        <p id="final-points" class="font-mono-display text-xs text-[#A7FFD0] mt-2">
+                            0 POIN TOTAL
+                        </p>
+                    </div>
+
+                    <button type="button" onclick="fetchQuestions()" class="btn-primary-pill px-8 py-3.5 uppercase cursor-pointer">
+                        MAIN LAGI &orarr;
+                    </button>
+                </div>
             </div>
-            <h2 class="text-2xl font-bold text-slate-100 mb-1">Quiz Selesai!</h2>
-            <p class="text-sm text-slate-400 mb-6">Terima kasih sudah menyelesaikan tantangan ini.</p>
-
-            <div class="bg-slate-800/60 border border-slate-700/60 p-6 rounded-2xl mb-6 w-full">
-                <p class="text-xs text-slate-400 font-bold uppercase tracking-widest mb-1">Skor Akhir Anda</p>
-                <p id="final-score" class="text-4xl font-black bg-gradient-to-r from-indigo-400 to-violet-400 bg-clip-text text-transparent">
-                    0 / 10
-                </p>
-            </div>
-
-            <button onclick="fetchQuestions()" class="w-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white font-bold py-3.5 px-6 rounded-xl transition duration-200 shadow-lg shadow-indigo-600/25 active:scale-[0.99] cursor-pointer">
-                Main Lagi 🔄
-            </button>
-        </div>
-
+        </main>
     </div>
 
     <script>
         const loadingScreen = document.getElementById('loading-screen');
-        const quizScreen = document.getElementById('quiz-screen');
-        const resultScreen = document.getElementById('result-screen');
-        const scoreBoard = document.getElementById('score-board');
+        const errorScreen   = document.getElementById('error-screen');
+        const errorDetail   = document.getElementById('error-detail');
+        const quizScreen    = document.getElementById('quiz-screen');
+        const resultScreen  = document.getElementById('result-screen');
 
-        const questionText = document.getElementById('question-text');
-        const answerButtons = document.getElementById('answer-buttons');
+        const questionText       = document.getElementById('question-text');
+        const answerButtons      = document.getElementById('answer-buttons');
         const currentQuestionNum = document.getElementById('current-question-num');
-        const scoreDisplay = document.getElementById('score');
-        const finalScore = document.getElementById('final-score');
-        const questionCategory = document.getElementById('question-category');
+        const progressBar        = document.getElementById('progress-bar');
+        const scoreDisplay       = document.getElementById('score');
+        const finalScore         = document.getElementById('final-score');
+        const finalPoints        = document.getElementById('final-points');
+        const questionCategory   = document.getElementById('question-category');
 
         let questions = [];
         let currentQuestionIndex = 0;
@@ -101,9 +217,9 @@
 
         async function fetchQuestions() {
             loadingScreen.classList.remove('hidden');
+            errorScreen.classList.add('hidden');
             quizScreen.classList.add('hidden');
             resultScreen.classList.add('hidden');
-            scoreBoard.classList.add('hidden');
 
             currentQuestionIndex = 0;
             score = 0;
@@ -117,14 +233,17 @@
                     questions = data.results;
                     loadingScreen.classList.add('hidden');
                     quizScreen.classList.remove('hidden');
-                    scoreBoard.classList.remove('hidden');
                     showQuestion();
                 } else {
-                    alert('Gagal memuat soal. Coba beberapa saat lagi.');
+                    loadingScreen.classList.add('hidden');
+                    errorDetail.textContent = 'Server Open Trivia sedang membatasi permintaan. Tunggu beberapa detik lalu coba lagi.';
+                    errorScreen.classList.remove('hidden');
                 }
             } catch (error) {
                 console.error('Error:', error);
-                alert('Terjadi kesalahan koneksi internet.');
+                loadingScreen.classList.add('hidden');
+                errorDetail.textContent = 'Terjadi kesalahan koneksi internet saat mengambil soal.';
+                errorScreen.classList.remove('hidden');
             }
         }
 
@@ -132,25 +251,36 @@
             isAnswered = false;
             resetState();
 
-            let currentQuestion = questions[currentQuestionIndex];
-            currentQuestionNum.textContent = currentQuestionIndex + 1;
+            const currentQuestion = questions[currentQuestionIndex];
+            const stepNum = currentQuestionIndex + 1;
+            currentQuestionNum.textContent = stepNum;
+            progressBar.style.width = `${(stepNum / questions.length) * 100}%`;
             questionCategory.textContent = decodeHTML(currentQuestion.category);
-            questionText.innerHTML = decodeHTML(currentQuestion.question);
+            questionText.textContent = decodeHTML(currentQuestion.question);
 
-            let answers = [...currentQuestion.incorrect_answers, currentQuestion.correct_answer];
+            const answers = [...currentQuestion.incorrect_answers, currentQuestion.correct_answer];
             answers.sort(() => Math.random() - 0.5);
 
-            answers.forEach(answer => {
+            const letters = ['A', 'B', 'C', 'D'];
+
+            answers.forEach((answer, idx) => {
                 const button = document.createElement('button');
-                button.innerHTML = decodeHTML(answer);
-                button.classList.add(
-                    'w-full', 'text-left', 'p-4', 'rounded-xl', 'border', 'border-slate-800',
-                    'hover:border-indigo-500/50', 'hover:bg-slate-800/80', 'font-medium', 'text-slate-200', 'text-sm',
-                    'transition', 'duration-200', 'cursor-pointer', 'bg-slate-800/40', 'backdrop-blur-sm'
-                );
+                button.type = 'button';
+                button.className = 'w-full text-left p-4 rounded-[8px] border border-[#03110E]/25 bg-white/80 hover:bg-[#03110E] hover:text-[#F6F0DD] text-[#03110E] transition duration-200 cursor-pointer flex items-center gap-3.5 group';
+
+                const badge = document.createElement('span');
+                badge.className = 'font-mono-display text-[12px] font-semibold w-7 h-7 rounded-[8px] bg-[#03110E] text-[#C9F46B] group-hover:bg-[#C9F46B] group-hover:text-[#03110E] flex items-center justify-center shrink-0 transition';
+                badge.textContent = letters[idx] || (idx + 1);
+
+                const label = document.createElement('span');
+                label.className = 'font-serif-body text-lg leading-snug';
+                label.textContent = decodeHTML(answer);
+
+                button.appendChild(badge);
+                button.appendChild(label);
 
                 if (answer === currentQuestion.correct_answer) {
-                    button.dataset.correct = "true";
+                    button.dataset.correct = 'true';
                 }
 
                 button.addEventListener('click', selectAnswer);
@@ -168,26 +298,32 @@
             if (isAnswered) return;
             isAnswered = true;
 
-            const selectedButton = e.target;
-            const correct = selectedButton.dataset.correct === "true";
+            const selectedButton = e.currentTarget;
+            const correct = selectedButton.dataset.correct === 'true';
 
             if (correct) {
                 score += 10;
                 scoreDisplay.textContent = score;
-                selectedButton.classList.remove('bg-slate-800/40', 'border-slate-800', 'hover:border-indigo-500/50', 'hover:bg-slate-800/80');
-                selectedButton.classList.add('bg-emerald-500/10', 'border-emerald-500/50', 'text-emerald-300', 'font-semibold');
             } else {
-                selectedButton.classList.remove('bg-slate-800/40', 'border-slate-800', 'hover:border-indigo-500/50', 'hover:bg-slate-800/80');
-                selectedButton.classList.add('bg-rose-500/10', 'border-rose-500/50', 'text-rose-300', 'font-semibold');
+                selectedButton.className = 'w-full text-left p-4 rounded-[8px] border border-red-900 bg-red-950 text-red-100 transition duration-200 flex items-center gap-3.5';
+                const wrongBadge = selectedButton.querySelector('span');
+                if (wrongBadge) {
+                    wrongBadge.className = 'font-mono-display text-[12px] font-semibold w-7 h-7 rounded-[8px] bg-red-800 text-red-100 flex items-center justify-center shrink-0';
+                }
             }
 
             Array.from(answerButtons.children).forEach(button => {
-                if (button.dataset.correct === "true") {
-                    button.classList.remove('bg-slate-800/40', 'border-slate-800', 'hover:border-indigo-500/50', 'hover:bg-slate-800/80');
-                    button.classList.add('bg-emerald-500/10', 'border-emerald-500/50', 'text-emerald-300', 'font-semibold');
+                if (button.dataset.correct === 'true') {
+                    button.className = 'w-full text-left p-4 rounded-[8px] border border-[#03110E] bg-[#03110E] text-[#C9F46B] transition duration-200 flex items-center gap-3.5 shadow-md';
+                    const okBadge = button.querySelector('span');
+                    if (okBadge) {
+                        okBadge.className = 'font-mono-display text-[12px] font-semibold w-7 h-7 rounded-[8px] bg-[#C9F46B] text-[#03110E] flex items-center justify-center shrink-0';
+                    }
+                } else if (button !== selectedButton) {
+                    button.classList.add('opacity-55');
                 }
                 button.disabled = true;
-                button.classList.remove('cursor-pointer');
+                button.classList.remove('cursor-pointer', 'hover:bg-[#03110E]', 'hover:text-[#F6F0DD]');
             });
 
             setTimeout(() => {
@@ -197,22 +333,54 @@
                 } else {
                     showResult();
                 }
-            }, 1500);
+            }, 1400);
         }
 
         function showResult() {
             quizScreen.classList.add('hidden');
-            scoreBoard.classList.add('hidden');
             resultScreen.classList.remove('hidden');
             finalScore.textContent = `${score / 10} / ${questions.length}`;
+            finalPoints.textContent = `${score} POIN TOTAL`;
         }
 
         function decodeHTML(html) {
             const txt = document.createElement('textarea');
             txt.innerHTML = html;
-            txt.value = txt.value.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
             return txt.value;
         }
+
+        // Atmospheric Dither Background
+        (function () {
+            const canvas = document.getElementById('peakpath-canvas');
+            if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const ctx = canvas.getContext('2d');
+            let w, h, t = 0;
+
+            function resize() {
+                w = canvas.width = window.innerWidth;
+                h = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            function draw() {
+                ctx.clearRect(0, 0, w, h);
+                const step = 28;
+                for (let x = 0; x < w; x += step) {
+                    for (let y = 0; y < h; y += step) {
+                        const wave = Math.sin(x * 0.004 + t) * Math.cos(y * 0.004 - t * 0.8);
+                        if (wave > 0.25) {
+                            ctx.fillStyle = wave > 0.65 ? '#C9F46B' : '#A7FFD0';
+                            ctx.globalAlpha = (wave - 0.25) * 0.35;
+                            ctx.fillRect(x, y, 2, 2);
+                        }
+                    }
+                }
+                t += 0.015;
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
 
         fetchQuestions();
     </script>

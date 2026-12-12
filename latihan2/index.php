@@ -2,9 +2,11 @@
 // Inisialisasi variabel hasil
 $result = null;
 $error = null;
+$rawInputUrl = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $targetUrl = trim($_POST['url'] ?? '');
+    $rawInputUrl = trim($_POST['url'] ?? '');
+    $targetUrl = $rawInputUrl;
 
     // Validasi URL sederhana
     if (!preg_match("~^(?:f|ht)tps?://~i", $targetUrl)) {
@@ -20,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Ukur latensi menggunakan fsockopen ke port 80/443
         $startTime = microtime(true);
-        $port = ($parsedUrl['scheme'] === 'https') ? 443 : 80;
+        $port = (($parsedUrl['scheme'] ?? 'https') === 'https') ? 443 : 80;
         $connection = @fsockopen($domain, $port, $errno, $errstr, 2);
         $latency = 0;
 
@@ -38,15 +40,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         curl_setopt($ch, CURLOPT_NOBODY, true); // Hanya ambil header agar cepat
         curl_setopt($ch, CURLOPT_TIMEOUT, 5);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+        curl_setopt($ch, CURLOPT_USERAGENT, 'PeakPath-NetworkScanner/1.0');
         $headersResponse = curl_exec($ch);
         $curlInfo = curl_getinfo($ch);
         curl_close($ch);
 
-        $serverHeader = $curlInfo['primary_ip'] ?? $ip;
         $httpCode = $curlInfo['http_code'] ?? 0;
 
         // Ekstrak Server Software dari Header
-        preg_match('/Server: (.*)/i', $headersResponse, $matches);
+        preg_match('/Server:\s*(.*)/i', (string)$headersResponse, $matches);
         $serverSoftware = $matches[1] ?? 'Unknown / Hidden';
 
         // --- 3. LOGIKA "AI" / RULE-BASED ESTIMATOR HARDWARE & JARINGAN ---
@@ -65,9 +67,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Prediksi hardware berdasarkan jenis web server / response time
         if (stripos($serverSoftware, 'cloudflare') !== false) {
             $predictedHardware = "Edge CDN Network (Distributed Proxy)";
-        } elseif (stripos($serverSoftware, 'nginx') !== false && $latency < 50) {
+        } elseif (stripos($serverSoftware, 'nginx') !== false && $latency < 50 && $latency >= 0) {
             $predictedHardware = "High-Performance Dedicated Server (SSD, Optimized RAM)";
-        } elseif ($httpCode >= 400) {
+        } elseif ($httpCode >= 400 || $httpCode === 0) {
             $aiScore -= 30;
             $predictedHardware = "Server Down / Restricted Access";
         }
@@ -78,12 +80,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'latency' => $latency,
             'http_code' => $httpCode,
             'server_software' => trim($serverSoftware),
-            'ai_score' => $aiScore,
+            'ai_score' => max(0, $aiScore),
             'network_quality' => $networkQuality,
             'predicted_hardware' => $predictedHardware
         ];
     } else {
-        $error = "Domain tidak valid. Silakan masukkan URL yang benar.";
+        $error = "Domain tidak valid. Silakan masukkan URL atau nama domain yang benar.";
     }
 }
 ?>
@@ -93,104 +95,281 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Web Network & Server Scanner</title>
+    <title>AI Network &amp; Server Scanner — PeakPath</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        :root {
+            --primary: #C9F46B;
+            --secondary: #000000;
+            --accent: #A7FFD0;
+            --background: #03110E;
+            --surface: #F6F0DD;
+            --text-primary: #FFFFFF;
+            --text-secondary: #A1A1AA;
+            --border: #27272A;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            background-color: var(--background);
+            color: var(--text-primary);
+            font-family: 'Instrument Serif', Georgia, serif;
+            font-size: 16px;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+        .font-mono-display {
+            font-family: 'IBM Plex Mono', monospace;
+        }
+        .font-serif-body {
+            font-family: 'Instrument Serif', Georgia, serif;
+        }
+        .peak-card {
+            background-color: var(--surface);
+            color: #03110E;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(201, 244, 107, 0.25);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+        }
+        .btn-primary-pill {
+            background-color: var(--primary);
+            color: var(--secondary);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.2;
+            border-radius: 9999px;
+            border: 1px solid #03110E;
+            transition: background-color 0.25s ease, transform 0.25s ease;
+        }
+        .btn-primary-pill:hover {
+            background-color: var(--accent);
+            transform: translateY(-1px);
+        }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(18px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .reveal {
+            animation: fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
     </style>
 </head>
-<body class="bg-zinc-950 text-zinc-100 min-h-screen p-4 md:p-8 relative overflow-x-hidden">
+<body class="min-h-screen relative selection:bg-[#C9F46B] selection:text-black">
+    <!-- Atmospheric Dither Background -->
+    <canvas id="peakpath-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-35"></canvas>
 
-    <!-- Glowing Background Ambient -->
-    <div class="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-cyan-500/10 rounded-full blur-[120px] pointer-events-none"></div>
-
-    <div class="max-w-3xl mx-auto relative z-10">
-        
-        <!-- Header -->
-        <div class="mb-8">
-            <div class="inline-flex items-center gap-2 px-3 py-1 bg-cyan-500/10 border border-cyan-500/20 rounded-full text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-3">
-                <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span> Network Diagnostics
+    <div class="relative z-10 max-w-5xl mx-auto px-6">
+        <!-- Top Navigation Bar -->
+        <header class="pt-8 pb-6 flex items-center justify-between border-b border-[#27272A]">
+            <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#C9F46B] shadow-[0_0_12px_#C9F46B]"></span>
+                <span class="font-mono-display text-[12px] font-semibold leading-[1.2] tracking-wider uppercase text-white">
+                    DIAGNOSTICS // NETWORK SCANNER
+                </span>
             </div>
-            <h1 class="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-zinc-100 via-zinc-300 to-cyan-400 bg-clip-text text-transparent tracking-tight">
-                AI Network & Server Scanner
+            <a href="latihan.html" class="font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-4 py-2 rounded-full border border-[#27272A] text-[#A7FFD0] hover:border-[#C9F46B] hover:text-[#C9F46B] transition">
+                RANDOM AI QUIZ &rarr;
+            </a>
+        </header>
+
+        <!-- Hero Section (80px vertical rhythm) -->
+        <section class="py-[80px] reveal">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[#27272A] bg-[#03110E]/80 mb-6">
+                <span class="w-2 h-2 rounded-full bg-[#A7FFD0]"></span>
+                <span class="font-mono-display text-[12px] font-semibold leading-[1.2] text-[#A7FFD0] uppercase">
+                    Modul 02 // Jaringan Cerdas Multimedia
+                </span>
+            </div>
+            <h1 class="font-mono-display text-4xl sm:text-5xl md:text-[64px] font-medium leading-[1.04] tracking-normal text-white max-w-4xl">
+                AI Network &amp; <span class="text-[#C9F46B]">Server Scanner.</span>
             </h1>
-            <p class="text-zinc-400 text-sm mt-1">Praktikum Jaringan Cerdas Multimedia: Deteksi Jaringan & Hardware Server Target via PHP.</p>
-        </div>
+            <p class="font-serif-body text-xl sm:text-2xl text-[#A1A1AA] max-w-2xl mt-5 leading-relaxed">
+                Inspeksi latensi koneksi TCP, resolusi alamat IP, tanda tangan web server, dan estimasi kapasitas infrastruktur target.
+            </p>
+        </section>
 
-        <!-- Form Input -->
-        <form method="POST" class="bg-zinc-900/80 border border-zinc-800/80 p-3 md:p-4 rounded-2xl shadow-xl mb-8 flex flex-col md:flex-row gap-3 backdrop-blur-md">
-            <div class="relative flex-1">
-                <input type="text" name="url" placeholder="Contoh: github.com atau google.com" required
-                       class="w-full bg-zinc-950/80 border border-zinc-800 rounded-xl px-4 py-3 text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-cyan-500/50 focus:ring-1 focus:ring-cyan-500/50 text-sm transition">
-            </div>
-            <button type="submit" class="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-zinc-950 font-bold px-6 py-3 rounded-xl transition duration-200 text-sm shadow-lg shadow-cyan-500/20 active:scale-[0.98] cursor-pointer">
-                Scan Target
-            </button>
-        </form>
-
-        <?php if ($error): ?>
-            <div class="bg-rose-500/10 border border-rose-500/30 text-rose-300 p-4 rounded-xl mb-6 text-sm flex items-center gap-3">
-                <span>⚠️</span> <?= $error ?>
-            </div>
-        <?php endif; ?>
-
-        <!-- Hasil Analisis -->
-        <?php if ($result): ?>
-            <div class="bg-zinc-900/80 border border-zinc-800/80 rounded-2xl p-6 shadow-2xl space-y-6 backdrop-blur-md">
-                
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-zinc-800/80 pb-4">
-                    <div>
-                        <span class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Target Domain</span>
-                        <h2 class="text-xl font-bold text-cyan-400"><?= htmlspecialchars($result['domain']) ?></h2>
-                    </div>
-                    <div class="flex items-center gap-3 text-xs">
-                        <span class="px-2.5 py-1 bg-zinc-950 border border-zinc-800 rounded-md text-zinc-400 font-mono">IP: <?= $result['ip'] ?></span>
-                        <span class="px-2.5 py-1 bg-zinc-950 border border-zinc-800 rounded-md text-emerald-400 font-mono font-semibold">HTTP <?= $result['http_code'] ?></span>
+        <!-- Main Workspace -->
+        <main class="pb-[80px] space-y-6">
+            <!-- Input Card -->
+            <section class="peak-card reveal">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-[#03110E]/15">
+                    <span class="font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full bg-[#03110E] text-[#C9F46B]">
+                        TARGET ENDPOINT
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span class="font-mono-display text-[11px] text-[#03110E]/65">CONTOH:</span>
+                        <button type="button" onclick="fillDomain('github.com')"
+                            class="font-mono-display text-[11px] font-semibold px-2.5 py-1 rounded-[8px] border border-[#03110E]/25 text-[#03110E] hover:bg-[#03110E] hover:text-[#F6F0DD] transition cursor-pointer">
+                            github.com
+                        </button>
+                        <button type="button" onclick="fillDomain('google.com')"
+                            class="font-mono-display text-[11px] font-semibold px-2.5 py-1 rounded-[8px] border border-[#03110E]/25 text-[#03110E] hover:bg-[#03110E] hover:text-[#F6F0DD] transition cursor-pointer">
+                            google.com
+                        </button>
                     </div>
                 </div>
 
-                <!-- Metric Cards Grid -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div class="bg-zinc-950/60 p-4 rounded-xl border border-zinc-800/80">
-                        <span class="text-xs text-zinc-400 font-medium">Latensi Jaringan</span>
-                        <p class="text-2xl font-bold text-cyan-300 mt-1 font-mono">
-                            <?= $result['latency'] === -1 ? 'Timeout' : $result['latency'] . ' <span class="text-xs text-zinc-500 font-sans">ms</span>' ?>
-                        </p>
+                <form id="scanner-form" method="POST" class="flex flex-col sm:flex-row gap-3">
+                    <div class="flex-1">
+                        <label for="url-input" class="sr-only">URL atau Domain Target</label>
+                        <input id="url-input" type="text" name="url"
+                            value="<?= htmlspecialchars($rawInputUrl, ENT_QUOTES, 'UTF-8') ?>"
+                            placeholder="Masukkan domain atau URL (misal: github.com)" required
+                            class="w-full px-4 py-3 bg-white/85 text-[#03110E] border border-[#03110E]/25 rounded-[8px] font-mono-display text-sm focus:outline-none focus:border-[#03110E] focus:ring-2 focus:ring-[#C9F46B]">
                     </div>
-                    <div class="bg-zinc-950/60 p-4 rounded-xl border border-zinc-800/80">
-                        <span class="text-xs text-zinc-400 font-medium">Kualitas Jaringan (AI)</span>
-                        <p class="text-lg font-bold text-amber-300 mt-1">
-                            <?= $result['network_quality'] ?>
-                        </p>
-                    </div>
-                    <div class="bg-zinc-950/60 p-4 rounded-xl border border-zinc-800/80">
-                        <span class="text-xs text-zinc-400 font-medium">Skor Kesehatan</span>
-                        <p class="text-2xl font-bold text-emerald-400 mt-1 font-mono">
-                            <?= $result['ai_score'] ?> <span class="text-xs text-zinc-500 font-sans">/ 100</span>
-                        </p>
-                    </div>
-                </div>
+                    <button id="scan-btn" type="submit"
+                        class="btn-primary-pill px-7 py-3.5 uppercase whitespace-nowrap cursor-pointer">
+                        SCAN TARGET &rarr;
+                    </button>
+                </form>
+            </section>
 
-                <!-- System Info Box -->
-                <div class="bg-zinc-950/60 p-5 rounded-xl border border-zinc-800/80 space-y-3">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400">Estimasi Server & Hardware (Rule-Based AI)</h3>
-                    
-                    <div class="space-y-2 text-sm">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-zinc-800/40 pb-2">
-                            <span class="text-zinc-400">Web Server Signature:</span>
-                            <span class="font-mono text-zinc-200 font-semibold"><?= htmlspecialchars($result['server_software']) ?></span>
+            <?php if ($error): ?>
+                <div class="rounded-[16px] p-5 bg-red-950/60 border border-red-400/35 text-red-200 flex items-center gap-3 reveal">
+                    <span class="font-mono-display text-[12px] font-semibold uppercase px-2.5 py-1 rounded-full bg-red-900 text-red-100">
+                        ERR // INVALID
+                    </span>
+                    <span class="font-serif-body text-lg"><?= htmlspecialchars($error) ?></span>
+                </div>
+            <?php endif; ?>
+
+            <!-- Hasil Analisis -->
+            <?php if ($result): ?>
+                <section class="peak-card reveal" style="animation-delay: 90ms;">
+                    <!-- Result Header -->
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 mb-6 border-b border-[#03110E]/15">
+                        <div>
+                            <span class="inline-block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase px-3 py-1 rounded-full bg-[#03110E] text-[#A7FFD0] mb-2">
+                                DIAGNOSTIC REPORT // LIVE
+                            </span>
+                            <h2 class="font-mono-display text-2xl sm:text-3xl font-medium text-[#03110E] break-all">
+                                <?= htmlspecialchars($result['domain']) ?>
+                            </h2>
                         </div>
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between pt-1">
-                            <span class="text-zinc-400">Prediksi Kapasitas Hardware:</span>
-                            <span class="font-medium text-emerald-300"><?= $result['predicted_hardware'] ?></span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-mono-display text-[12px] font-semibold px-3.5 py-1.5 rounded-[8px] bg-[#03110E] text-white">
+                                IP: <?= htmlspecialchars($result['ip']) ?>
+                            </span>
+                            <span class="font-mono-display text-[12px] font-semibold px-3.5 py-1.5 rounded-[8px] bg-[#03110E] text-[#C9F46B]">
+                                HTTP <?= (int)$result['http_code'] ?>
+                            </span>
                         </div>
                     </div>
-                </div>
 
-            </div>
-        <?php endif; ?>
+                    <!-- Metric Cards Grid -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-[#03110E] text-white p-5 rounded-[8px] border border-[#27272A]">
+                            <span class="block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase text-[#A1A1AA]">
+                                LATENSI JARINGAN
+                            </span>
+                            <p class="font-mono-display text-2xl sm:text-3xl font-medium text-[#C9F46B] mt-2">
+                                <?= $result['latency'] === -1 ? 'TIMEOUT' : $result['latency'] . ' <span class="text-xs text-[#A1A1AA]">ms</span>' ?>
+                            </p>
+                        </div>
 
+                        <div class="bg-[#03110E] text-white p-5 rounded-[8px] border border-[#27272A]">
+                            <span class="block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase text-[#A1A1AA]">
+                                KUALITAS JARINGAN (AI)
+                            </span>
+                            <p class="font-mono-display text-lg sm:text-xl font-medium text-[#A7FFD0] mt-2.5 leading-snug">
+                                <?= htmlspecialchars($result['network_quality']) ?>
+                            </p>
+                        </div>
+
+                        <div class="bg-[#03110E] text-white p-5 rounded-[8px] border border-[#27272A]">
+                            <span class="block font-mono-display text-[12px] font-semibold leading-[1.2] uppercase text-[#A1A1AA]">
+                                SKOR KESEHATAN
+                            </span>
+                            <p class="font-mono-display text-2xl sm:text-3xl font-medium text-white mt-2">
+                                <?= (int)$result['ai_score'] ?> <span class="text-xs text-[#A1A1AA]">/ 100</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- System Info Box -->
+                    <div class="bg-white/65 border border-[#03110E]/15 rounded-[16px] p-5 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-mono-display text-[12px] font-semibold leading-[1.2] uppercase text-[#03110E]">
+                                ESTIMASI SERVER &amp; HARDWARE (RULE-BASED AI)
+                            </h3>
+                            <span class="w-2 h-2 rounded-full bg-[#03110E]"></span>
+                        </div>
+
+                        <div class="divide-y divide-[#03110E]/15">
+                            <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                                <span class="font-serif-body text-lg text-[#03110E]/75">Web Server Signature</span>
+                                <span class="font-mono-display text-sm font-semibold text-[#03110E]">
+                                    <?= htmlspecialchars($result['server_software']) ?>
+                                </span>
+                            </div>
+                            <div class="pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                                <span class="font-serif-body text-lg text-[#03110E]/75">Prediksi Kapasitas Hardware</span>
+                                <span class="font-mono-display text-xs font-semibold px-3 py-1 rounded-full bg-[#03110E] text-[#C9F46B]">
+                                    <?= htmlspecialchars($result['predicted_hardware']) ?>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            <?php endif; ?>
+        </main>
     </div>
+
+    <script>
+        function fillDomain(domain) {
+            const input = document.getElementById('url-input');
+            input.value = domain;
+            input.focus();
+        }
+
+        (function () {
+            const form = document.getElementById('scanner-form');
+            const btn  = document.getElementById('scan-btn');
+
+            form.addEventListener('submit', function () {
+                btn.disabled = true;
+                btn.textContent = 'MEMINDAI TARGET...';
+                btn.classList.add('opacity-60', 'cursor-not-allowed');
+            });
+
+            // Atmospheric Dither Background
+            const canvas = document.getElementById('peakpath-canvas');
+            if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const ctx = canvas.getContext('2d');
+            let w, h, t = 0;
+
+            function resize() {
+                w = canvas.width = window.innerWidth;
+                h = canvas.height = window.innerHeight;
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            function draw() {
+                ctx.clearRect(0, 0, w, h);
+                const step = 28;
+                for (let x = 0; x < w; x += step) {
+                    for (let y = 0; y < h; y += step) {
+                        const wave = Math.sin(x * 0.004 + t) * Math.cos(y * 0.004 - t * 0.8);
+                        if (wave > 0.25) {
+                            ctx.fillStyle = wave > 0.65 ? '#C9F46B' : '#A7FFD0';
+                            ctx.globalAlpha = (wave - 0.25) * 0.35;
+                            ctx.fillRect(x, y, 2, 2);
+                        }
+                    }
+                }
+                t += 0.015;
+                requestAnimationFrame(draw);
+            }
+            draw();
+        })();
+    </script>
 </body>
 </html>
