@@ -358,6 +358,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ai_label'])) {
             50% { opacity: 0.3; }
         }
     </style>
+<link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
 

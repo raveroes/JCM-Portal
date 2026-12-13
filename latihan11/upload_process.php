@@ -70,6 +70,7 @@ if (isset($_FILES["file"]) && $_FILES["file"]["error"] === UPLOAD_ERR_OK) {
         .font-mono-display { font-family: 'IBM Plex Mono', monospace; }
         .font-serif-body { font-family: 'Instrument Serif', Georgia, serif; }
     </style>
+<link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body class="min-h-screen flex items-center justify-center p-6 relative selection:bg-[#C9F46B] selection:text-black">
     <div class="relative z-10 w-full max-w-lg">

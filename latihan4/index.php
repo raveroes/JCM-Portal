@@ -327,6 +327,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             border-radius: var(--rounded-control);
         }
     </style>
+<link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
 

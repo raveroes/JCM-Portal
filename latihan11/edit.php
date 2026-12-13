@@ -36,6 +36,7 @@ if (!$data) {
         }
         .reveal { animation: fadeSlideUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
     </style>
+<link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body class="min-h-screen flex items-center justify-center p-6 relative selection:bg-[#C9F46B] selection:text-black">
     <div class="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_top_left,rgba(201,244,107,0.12),transparent_45%),radial-gradient(circle_at_bottom_right,rgba(167,255,208,0.10),transparent_45%)]"></div>

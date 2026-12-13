@@ -159,6 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             animation: fadeSlideUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
     </style>
+<link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body class="min-h-screen flex flex-col justify-between relative selection:bg-[#C9F46B] selection:text-black">
     <!-- Atmospheric Dither Background -->
